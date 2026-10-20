@@ -15,8 +15,11 @@ type partida struct {
 func TestSaveLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sub", "partida.json.gz")
 	want := partida{Name: "alfa", N: 7, M: map[string]int{"a": 1, "b": 2}}
-	if err := Save(path, want); err != nil {
-		t.Fatal(err)
+	// Dos veces: la segunda sobrescribe (en Windows renombrar sobre un archivo existente es un caso aparte).
+	for range 2 {
+		if err := Save(path, want); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var got partida
 	if err := Load(path, &got); err != nil {

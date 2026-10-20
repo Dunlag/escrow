@@ -25,6 +25,9 @@ func Save(path string, v any) error {
 	if cerr := zw.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		err = f.Sync() // a disco antes del rename: un apagón no deja la partida vacía
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
