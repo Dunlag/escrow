@@ -1,0 +1,21 @@
+{
+  "start_resources": [500, 500, 0],
+  "base_income": [30, 15, 0],
+  "build_divisor": 2500,
+  "research_divisor": 1000,
+  "buildings": [
+    {"id": "ferrite_mine",     "name": "Mina de Ferrita",           "cost": [60, 15, 0],      "factor": 1.5, "produces": [30, 0, 0], "energy": -10},
+    {"id": "silicon_mine",     "name": "Mina de Silicio cuántico",  "cost": [48, 24, 0],      "factor": 1.6, "produces": [0, 20, 0], "energy": -10},
+    {"id": "plasma_extractor", "name": "Extractor de Plasma",       "cost": [225, 75, 0],     "factor": 1.5, "produces": [0, 0, 10], "energy": -20},
+    {"id": "grid_plant",       "name": "Nodo de la Red",            "cost": [75, 30, 0],      "factor": 1.5, "energy": 20},
+    {"id": "factory",          "name": "Fábrica automatizada",      "cost": [400, 120, 200],  "factor": 2},
+    {"id": "lab",              "name": "Laboratorio de I+D",        "cost": [200, 400, 200],  "factor": 2},
+    {"id": "ferrite_store",    "name": "Almacén de Ferrita",        "cost": [1000, 0, 0],     "factor": 2, "stores": [1, 0, 0]},
+    {"id": "silicon_store",    "name": "Bóveda de Silicio",         "cost": [1000, 500, 0],   "factor": 2, "stores": [0, 1, 0]},
+    {"id": "plasma_tank",      "name": "Tanque de Plasma",          "cost": [1000, 1000, 0],  "factor": 2, "stores": [0, 0, 1]}
+  ],
+  "research": [
+    {"id": "grid_tech", "name": "Tecnología de la Red",  "cost": [0, 800, 400], "factor": 2, "requires": {"lab": 1}},
+    {"id": "computing", "name": "Computación cuántica",  "cost": [0, 400, 600], "factor": 2, "requires": {"lab": 1}}
+  ]
+}
