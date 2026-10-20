@@ -1,0 +1,5 @@
+/escrow
+/escrow.exe
+/dist/
+*.test
+*.out
