@@ -15,12 +15,13 @@ import (
 )
 
 // reportsScreen es INFORMES: lo que los satélites espía han averiguado de otras
-// posiciones. Arriba, la lista (del más reciente al más antiguo); debajo, el detalle
-// del elegido, que ocupa el resto de la altura. A la derecha, el visor 3D de la
-// posición espiada.
+// posiciones y el resultado de los combates. Arriba, la lista (del más reciente al
+// más antiguo); debajo, el detalle del elegido, que ocupa el resto de la altura. A la
+// derecha, el visor 3D de la posición (o de la batalla, en un combate).
 type reportsScreen struct {
 	list itemList // cursor y desplazamiento de la lista
 	art  viewer
+	rep  replay // reproducción del combate elegido (reportsBattle.go)
 }
 
 // Umbrales de la valoración de LEDGER-7: botín en recursos y naves que cuentan
@@ -30,8 +31,11 @@ const (
 	reportGuarded = 10
 )
 
-// reportKeys son las acciones del detalle (tecla y texto). También se pulsan con clic.
-var reportKeys = []struct{ key, label string }{{"e", "espiar de nuevo"}, {"c", "colonizar"}, {"g", "galaxia"}}
+// reportKey es una acción de la línea de abajo: tecla y texto. También se pulsa con clic.
+type reportKey struct{ key, label string }
+
+// reportKeys son las acciones de los informes de espionaje.
+var reportKeys = []reportKey{{"e", "espiar de nuevo"}, {"c", "colonizar"}, {"g", "galaxia"}}
 
 const reportSep = "  ·  "
 
@@ -52,6 +56,9 @@ func (s *reportsScreen) update(m *Model, msg tea.Msg) tea.Cmd {
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
 	lw, _ := splitViewer(in.w)
+	if len(rs) > 0 {
+		s.split(m, rs, in.w, in.h) // ajusta el cursor y la reproducción al informe elegido
+	}
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch k := msg.String(); k {
@@ -59,15 +66,19 @@ func (s *reportsScreen) update(m *Model, msg tea.Msg) tea.Cmd {
 			s.list.cur--
 		case "down", "j":
 			s.list.cur++
-		case "e", "c", "g":
-			s.act(m, k, rs)
+		case "left", "right", "space", "r":
+			s.replayKey(m, rs, k)
+		case "e", "c", "g", "a", "x":
+			if slices.ContainsFunc(s.acts(m, rs), func(a reportKey) bool { return a.key == k }) {
+				s.act(m, k, rs)
+			}
 		}
 	case clickMsg:
 		lr, _ := s.split(m, rs, in.w, in.h)
 		switch {
 		case msg.X >= lw: // el visor no es una acción
 		case msg.Y == in.h-1:
-			if k := reportAt(msg.X); k != "" {
+			if k := reportAt(s.acts(m, rs), msg.X); k != "" {
 				s.act(m, k, rs)
 			}
 		case msg.Y < lr && s.list.top+msg.Y < len(rs):
@@ -90,10 +101,14 @@ func (s *reportsScreen) act(m *Model, k string, rs []engine.Report) {
 	if len(rs) == 0 {
 		return
 	}
-	r := rs[min(max(s.list.cur, 0), len(rs)-1)]
+	r := s.selected(rs)
 	switch k {
 	case "e":
 		m.openFleet(r.Coords, engine.MissionSpy)
+	case "a":
+		m.openFleet(r.Coords, engine.MissionAttack)
+	case "x":
+		m.openFleet(r.Coords, engine.MissionRecycle)
 	case "c":
 		if r.Target != "" {
 			m.say("Esa posición ya tiene dueño. Colonizar sobre una filial ajena no figura en el reglamento.")
@@ -101,6 +116,28 @@ func (s *reportsScreen) act(m *Model, k string, rs []engine.Report) {
 		}
 		m.openFleet(r.Coords, engine.MissionColonize)
 	}
+}
+
+// acts son las acciones que aplican al informe elegido. Los de espionaje tienen siempre
+// las mismas; los de combate, solo las que tienen sentido.
+func (s *reportsScreen) acts(m *Model, rs []engine.Report) []reportKey {
+	if len(rs) == 0 || !isBattle(s.selected(rs)) {
+		return reportKeys
+	}
+	r := s.selected(rs)
+	keys := []reportKey{{"e", "espiar"}}
+	if r.Owner != m.U.Player(PlayerID).Name { // no se ataca lo propio
+		keys = append(keys, reportKey{"a", "atacar"})
+	}
+	if sumRes(r.Debris) > 0 {
+		keys = append(keys, reportKey{"x", "reciclar"})
+	}
+	return append(keys, reportKey{"g", "galaxia"})
+}
+
+// selected es el informe elegido (con el cursor dentro de rango).
+func (s *reportsScreen) selected(rs []engine.Report) engine.Report {
+	return rs[min(max(s.list.cur, 0), len(rs)-1)]
 }
 
 // split reparte la altura h del panel: la lista (lr filas, al menos 3 si las hay, y
@@ -111,10 +148,16 @@ func (s *reportsScreen) split(m *Model, rs []engine.Report, w, h int) (lr, budge
 		return 0, max(h-1, 0)
 	}
 	s.list.cur = min(max(s.list.cur, 0), len(rs)-1)
+	s.rep.sync(m, reportID(rs[s.list.cur]))
 	lw, _ := splitViewer(w)
 	need := len(s.detail(m, rs[s.list.cur], lw, 1<<30, nil, false))
 	lr = min(len(rs), max(3, h-1-need))
 	return lr, max(h-1-lr, 0)
+}
+
+// reportID identifica un informe para saber si la reproducción es suya.
+func reportID(r engine.Report) string {
+	return fmt.Sprintf("%d|%s", r.At.UnixNano(), r.Coords.String())
 }
 
 func (s *reportsScreen) view(m *Model, w, h int) string {
@@ -139,9 +182,12 @@ func (s *reportsScreen) view(m *Model, w, h int) string {
 		d = append(d, "")
 	}
 	b = append(b, d...)
-	b = append(b, reportActions(m))
-	label := fmt.Sprintf("run.report(%s)", r.Coords)
-	return withViewer(m, &s.art, strings.Join(b, "\n"), reportScene(r), label, w, h)
+	b = append(b, cell(reportActions(m, s.acts(m, rs)), lw))
+	scene, label := reportScene(r), fmt.Sprintf("run.report(%s)", r.Coords)
+	if isBattle(r) {
+		scene, label = battleScene(r, s.rep.at(m, len(r.Battle.Rounds)-1))
+	}
+	return withViewer(m, &s.art, strings.Join(b, "\n"), scene, label, w, h)
 }
 
 // row dibuja una fila de la lista: fecha, posición, objetivo y dueño.
@@ -151,25 +197,35 @@ func (s *reportsScreen) row(m *Model, r engine.Report, sel bool, w int) string {
 	if sel {
 		cursor, name = fg(th.Accent).Bold(true).Render("▸ "), fg(th.Accent).Bold(true)
 	}
+	icon := fg(th.Accent2).Render("◉")
 	target := name.Render(r.Target)
 	if r.Target == "" {
 		target = fg(th.Dim).Italic(true).Render("posición vacía")
 	}
-	owner := "—"
+	owner := fg(th.Dim).Render("—")
 	if r.Owner != "" {
-		owner = r.Owner
+		owner = fg(th.Dim).Render(r.Owner)
 	}
-	const fixed = 2 + 16 + 1 + 10 + 1 + 1 // cursor, fecha, posición y separadores
+	if isBattle(r) {
+		text, c := battleOutcome(m, r)
+		icon = fg(c).Render("⚔")
+		target = name.Render("vs " + battleRival(m, r))
+		owner = fg(c).Render(text)
+	}
+	const fixed = 2 + 2 + 16 + 1 + 10 + 1 + 1 // cursor, icono, fecha, posición y separadores
 	tw := min(max(w-fixed-12, 8), 24)
-	return cursor + cell(fg(th.Dim).Render(loreDate(r.At)), 16) + " " +
+	return cursor + icon + " " + cell(fg(th.Dim).Render(loreDate(r.At)), 16) + " " +
 		cell(fg(th.Accent2).Render(r.Coords.String()), 10) + " " +
-		cell(target, tw) + " " + cell(fg(th.Dim).Render(owner), max(w-fixed-tw, 0))
+		cell(target, tw) + " " + cell(owner, max(w-fixed-tw, 0))
 }
 
 // detail arma el informe r en w columnas y, como mucho, budget líneas. Las listas
 // que no caben se recortan con "+N más". Si sobra sitio, muestra los otros informes
 // de la misma posición (hist).
 func (s *reportsScreen) detail(m *Model, r engine.Report, w, budget int, hist []engine.Report, filler bool) []string {
+	if isBattle(r) {
+		return s.battle(m, r, w, budget)
+	}
 	th := m.th()
 	target, owner := "posición vacía", "—"
 	if r.Target != "" {
@@ -303,8 +359,7 @@ func fitRows(m *Model, rows []string, n int) []string {
 
 // valuation es la frase de LEDGER-7 según el botín (suma de recursos) y la flota.
 func valuation(m *Model, r engine.Report, w int) []string {
-	th := m.th()
-	loot := r.Res[0] + r.Res[1] + r.Res[2]
+	loot := sumRes(r.Res)
 	fleet := 0
 	for _, n := range r.Ships {
 		fleet += n
@@ -320,6 +375,12 @@ func valuation(m *Model, r engine.Report, w int) []string {
 	default:
 		text = "Objetivo rentable, pero con flota a la vista o sin clasificar. Antes de atacar, envíe más satélites."
 	}
+	return ledgerBlock(m, text, w)
+}
+
+// ledgerBlock pone la valoración LEDGER-7 text en w columnas, con su título.
+func ledgerBlock(m *Model, text string, w int) []string {
+	th := m.th()
 	return append([]string{fg(th.Accent2).Bold(true).Render("VALORACIÓN LEDGER-7")},
 		strings.Split(fg(th.Fg).Italic(true).Width(w).Render(text), "\n")...)
 }
@@ -374,19 +435,19 @@ func (s *reportsScreen) help(m *Model, w, h int) string {
 }
 
 // reportActions es la línea de acciones, la última del panel.
-func reportActions(m *Model) string {
+func reportActions(m *Model, keys []reportKey) string {
 	th := m.th()
 	var parts []string
-	for _, k := range reportKeys {
+	for _, k := range keys {
 		parts = append(parts, fg(th.Accent).Bold(true).Render(k.key)+fg(th.Dim).Render(" "+k.label))
 	}
 	return strings.Join(parts, fg(th.Dim).Render(reportSep)) + fg(th.Dim).Render("  ·  ↑↓ elegir")
 }
 
 // reportAt devuelve la tecla de la acción bajo la columna x de la línea de acciones.
-func reportAt(x int) string {
+func reportAt(keys []reportKey, x int) string {
 	at := 0
-	for _, k := range reportKeys {
+	for _, k := range keys {
 		n := lipgloss.Width(k.key + " " + k.label)
 		if x >= at && x < at+n {
 			return k.key
