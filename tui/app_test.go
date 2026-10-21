@@ -132,7 +132,7 @@ func TestQuitSavesAndResumes(t *testing.T) {
 	if err := save.Load(m.opts.SavePath, &u); err != nil {
 		t.Fatal(err)
 	}
-	if u.Planet(PlayerID + "-home").Build == nil {
+	if u.Planet(PlayerID+"-home").Build == nil {
 		t.Fatal("la obra en curso no se guardó")
 	}
 }
@@ -150,5 +150,49 @@ func TestGameClockIsRealTime(t *testing.T) {
 	}
 	if got := m.animT - a0; got < artSpeed-1e-9 || got > artSpeed+1e-9 {
 		t.Errorf("1 s de ticks avanzó %.3f s de arte, quiero %v", got, artSpeed)
+	}
+}
+
+func TestCyclePlanet(t *testing.T) {
+	m, _ := game(t)
+	home := m.Planet()
+	second := &engine.Planet{ID: "p1-b", Owner: PlayerID, Name: "Segunda", Buildings: map[string]int{}}
+	m.U.Planets = append(m.U.Planets, second)
+	m.Update(key("]"))
+	if m.Planet() != second {
+		t.Fatalf("] no cambió de filial: %s", m.Planet().ID)
+	}
+	m.Update(key("]")) // vuelta al principio
+	if m.Planet() != home {
+		t.Fatalf("] no dio la vuelta: %s", m.Planet().ID)
+	}
+	m.Update(key("["))
+	if m.Planet() != second {
+		t.Fatalf("[ no retrocedió: %s", m.Planet().ID)
+	}
+}
+
+// Los eventos del motor (aquí, un informe de espionaje) llegan al ticker.
+func TestEngineEventsReachLedger(t *testing.T) {
+	m, clock := game(t)
+	p := m.Planet()
+	p.Ships = map[string]int{"probe": 1}
+	p.Res = engine.Resources{0, 0, 1000}
+	var target engine.Coords
+	for _, q := range m.U.Planets {
+		if q.Owner == "obs" {
+			target = q.Coords
+			break
+		}
+	}
+	err := m.U.Apply(engine.Command{Kind: engine.CmdSendFleet, Player: PlayerID, Planet: p.ID, To: target,
+		Mission: engine.MissionSpy, Ships: map[string]int{"probe": 1}, Speed: 100}, *clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*clock = m.U.Fleets[0].Arrive.Add(time.Second)
+	m.Update(tickMsg(*clock))
+	if last := m.led.lines[len(m.led.lines)-1]; !strings.Contains(last, target.String()) {
+		t.Fatalf("LEDGER-7 no comentó el informe: %q", m.led.lines)
 	}
 }
