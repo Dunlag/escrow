@@ -388,13 +388,14 @@ func (m *Model) viewTopBar() string {
 	p := m.Planet()
 	rate, capa := m.U.Rates(p), engine.Capacity(p)
 	names := [3]string{"FE", "SQ", "PL"}
-	var parts []string
+	var parts, lean []string // lean: sin las tasas por hora
 	for i := range p.Res {
 		st := fg(th.Fg)
 		if p.Res[i] >= capa[i]*0.9 {
 			st = fg(th.Warn)
 		}
 		parts = append(parts, fg(th.Accent2).Render(names[i])+" "+st.Render(num(p.Res[i]))+fg(th.Dim).Render(" +"+num(rate[i])+"/h"))
+		lean = append(lean, fg(th.Accent2).Render(names[i])+" "+st.Render(num(p.Res[i])))
 	}
 	prod, cons := engine.Energy(p)
 	red := fg(th.Good).Render("RED +" + num(prod-cons))
@@ -409,14 +410,22 @@ func (m *Model) viewTopBar() string {
 		hint := " " + fg(th.Fg).Render(fmt.Sprintf("[%d/%d]", slices.Index(ps, p)+1, len(ps))) + " " + fg(th.Dim).Render("[ ]")
 		ident, short = ident+hint, short+hint
 	}
-	stats := strings.Join(parts, "  ") + sep + red + sep + fg(th.Dim).Render(fmt.Sprintf("x%g", m.U.Speed))
+	speed := fg(th.Dim).Render(fmt.Sprintf("x%g", m.U.Speed))
+	stats := strings.Join(parts, "  ") + sep + red + sep + speed
+	leanStats := strings.Join(lean, "  ") + sep + red + sep + speed
 	date := fg(th.Dim).Render(loreDate(m.U.Now))
-	for _, bar := range []string{ident + sep + stats + sep + date, ident + sep + stats, short + sep + stats, stats} {
+	cands := []string{ident + sep + stats + sep + date, ident + sep + stats, short + sep + stats, stats}
+	if alert := raidAlert(m); alert != "" {
+		// Con una incursión, la alerta pesa más que las tasas: si no cabe, se quitan antes.
+		cands = []string{ident + sep + stats + sep + date + alert, ident + sep + stats + alert,
+			short + sep + stats + alert, stats + alert, leanStats + alert}
+	}
+	for _, bar := range cands {
 		if lipgloss.Width(bar) <= m.w-2 {
 			return bar
 		}
 	}
-	return stats
+	return cands[len(cands)-1]
 }
 
 // cyclePlanet cambia a la filial anterior (-1) o siguiente (+1), con vuelta.

@@ -76,7 +76,7 @@ func (s *galaxyScreen) update(m *Model, msg tea.Msg) tea.Cmd {
 			s.goTo(m.Planet().Coords)
 		case "/":
 			s.jumping, s.buf = true, ""
-		case "e", "c", "t", "r":
+		case "e", "c", "t", "r", "a":
 			s.act(m, msg.String())
 		}
 	case clickMsg:
@@ -160,6 +160,8 @@ func (s *galaxyScreen) acts(m *Model, c engine.Coords) []galaxyAct {
 			"El transporte va a otra filial tuya, no a la seleccionada ni a ninguna ajena."},
 		{"r", "reciclar", engine.MissionRecycle, debris,
 			"Sin pecios no hay reestructuración que facturar."},
+		{"a", "atacar", engine.MissionAttack, p != nil && !mine,
+			"Sólo se ataca una filial ajena: la propia no se adquiere."},
 	}
 }
 
@@ -389,9 +391,9 @@ func (s *galaxyScreen) actionBar(m *Model, c engine.Coords) (string, []galaxyTok
 	var toks []galaxyTok
 	x := 0
 	for i, a := range s.acts(m, c) {
-		if i > 0 {
-			b.WriteString("   ")
-			x += 3
+		if i > 0 { // un espacio: cinco acciones caben en 64 columnas
+			b.WriteString(" ")
+			x++
 		}
 		label := "[" + a.key + "] " + a.label
 		st := fg(th.Dim)

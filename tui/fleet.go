@@ -17,16 +17,17 @@ import (
 	"github.com/Dunlag/escrow/tui/fx"
 )
 
-// Secciones de FLOTA. Se alternan con a, s y v.
+// Secciones de FLOTA. Se alternan con a, d, s y v.
 const (
-	secYard   = iota // ASTILLERO
-	secSend          // ENVIAR
-	secFlight        // EN VUELO
+	secYard    = iota // ASTILLERO
+	secDefense        // DEFENSA
+	secSend           // ENVIAR
+	secFlight         // EN VUELO
 )
 
 var (
-	secNames = [3]string{"ASTILLERO", "ENVIAR", "EN VUELO"}
-	secKeys  = [3]string{"a", "s", "v"}
+	secNames = [4]string{"ASTILLERO", "DEFENSA", "ENVIAR", "EN VUELO"}
+	secKeys  = [4]string{"a", "d", "s", "v"}
 )
 
 // Campos del formulario ENVIAR. Las filas de naves van primero (una por tipo
@@ -55,11 +56,12 @@ var fleetEvents = []string{engine.EvDelivered, engine.EvDeployed, engine.EvColon
 
 // fleetScreen es FLOTA: astillero, envío de flotas y flotas en vuelo.
 type fleetScreen struct {
-	sec    int  // secYard, secSend o secFlight
+	sec    int  // secYard, secDefense, secSend o secFlight
 	ready  bool // formulario inicializado
 	typing bool // el siguiente dígito amplía el valor en vez de reemplazarlo
 	free   bool // Esc o Enter soltaron el foco numérico hasta el siguiente movimiento
 	yard   yardForm
+	dfn    yardForm // DEFENSA: cursor y cantidad propios; la cola es la del astillero
 	send   sendForm
 	fl     flightList
 	art    viewer
@@ -119,7 +121,7 @@ func (s *fleetScreen) focusNumeric(m *Model) bool {
 		return false
 	}
 	switch s.sec {
-	case secYard:
+	case secYard, secDefense:
 		return true
 	case secSend:
 		kind, _ := fieldAt(len(s.avail(m)), s.send.focus)
@@ -146,7 +148,7 @@ func (s *fleetScreen) view(m *Model, w, h int) string {
 func (s *fleetScreen) sync(m *Model) {
 	if !s.ready {
 		s.ready = true
-		s.yard.count = 1
+		s.yard.count, s.dfn.count = 1, 1
 		s.send = sendForm{to: m.Planet().Coords, mission: engine.MissionTransport, speed: 100,
 			ships: map[string]int{}}
 	}
@@ -174,6 +176,9 @@ func (s *fleetScreen) scene(m *Model) (art.Scene, string, bool) {
 	case secYard:
 		id := engine.Data.Ships[clampi(s.yard.cur, 0, len(engine.Data.Ships)-1)].ID
 		return art.Ship(id), fmt.Sprintf("run.%s(x%d)", id, p.Ships[id]), true
+	case secDefense:
+		id := engine.Data.Defenses[clampi(s.dfn.cur, 0, len(engine.Data.Defenses)-1)].ID
+		return art.Defense(id), "run.defense(" + id + ")", true
 	case secSend:
 		avail := s.avail(m)
 		if len(avail) == 0 {
@@ -200,8 +205,8 @@ func (s *fleetScreen) scene(m *Model) (art.Scene, string, bool) {
 // body dibuja la sección activa en w×h (sin la barra de pestañas).
 func (s *fleetScreen) body(m *Model, w, h int) []string {
 	switch s.sec {
-	case secYard:
-		return s.yardBody(m, w, h)
+	case secYard, secDefense:
+		return s.buyBody(m, w, h)
 	case secSend:
 		return s.sendBody(m, w, h)
 	}
@@ -238,27 +243,64 @@ func tabAt(x int) (int, bool) {
 	return 0, false
 }
 
-// ---- ASTILLERO ----
+// ---- ASTILLERO y DEFENSA ----
 
-// yardBody: cola, cantidad, una fila por nave y, debajo, la descripción y el historial.
-func (s *fleetScreen) yardBody(m *Model, w, h int) []string {
+// wideShipW es el ancho del cuerpo desde el que ASTILLERO pone ataque, escudo y casco
+// en la fila. Si no cabe, van en el detalle de la nave elegida.
+const wideShipW = 84
+
+// buyItems son las naves (ASTILLERO) o las defensas (DEFENSA) que se encargan.
+func buyItems(sec int) []engine.ItemDef {
+	if sec == secDefense {
+		return engine.Data.Defenses
+	}
+	return engine.Data.Ships
+}
+
+// buyForm es el cursor y la cantidad de la sección de compra activa.
+func (s *fleetScreen) buyForm() *yardForm {
+	if s.sec == secDefense {
+		return &s.dfn
+	}
+	return &s.yard
+}
+
+// isDefenseName dice si name es el de una defensa (EvShipsBuilt lleva el nombre).
+func isDefenseName(name string) bool {
+	for _, d := range engine.Data.Defenses {
+		if d.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// buyBody dibuja ASTILLERO o DEFENSA: la cola (compartida, p.Yard), la cantidad, una
+// fila por ítem y, debajo, la descripción y el historial.
+func (s *fleetScreen) buyBody(m *Model, w, h int) []string {
 	th := m.th()
 	p := m.Planet()
 	pl := m.U.Player(PlayerID)
-	y := &s.yard
-	y.cur = clampi(y.cur, 0, len(engine.Data.Ships)-1)
-	sel := engine.Data.Ships[y.cur]
+	def := s.sec == secDefense
+	items := buyItems(s.sec)
+	y := s.buyForm()
+	y.cur = clampi(y.cur, 0, len(items)-1)
+	sel := items[y.cur]
 
+	cola, idle := "COLA", "COLA · astillero libre: ninguna nave en cola"
+	if def {
+		cola, idle = "COLA compartida con ASTILLERO", "COLA compartida con ASTILLERO · libre"
+	}
 	var top []string
 	if j := p.Yard; j != nil {
 		unit := m.U.Duration(p, j.Item, 1)
 		left := max(j.End.Sub(m.U.Now), 0)
 		prog := 1 - float64(left)/float64(unit)
 		top = append(top,
-			fg(th.Fg).Render(fmt.Sprintf("COLA · %s · faltan %d", shipName(j.Item), j.Count)),
+			fg(th.Fg).Render(fmt.Sprintf("%s · %s · faltan %d", cola, shipName(j.Item), j.Count)),
 			fg(th.Accent2).Render(fx.Bar(prog, 16))+" "+fg(th.Fg).Render("siguiente en "+dur(left)))
 	} else {
-		top = append(top, fg(th.Dim).Render("COLA · astillero libre: ninguna nave en cola"), "")
+		top = append(top, fg(th.Dim).Render(idle), "")
 	}
 
 	unit := m.U.Duration(p, sel.ID, 1)
@@ -267,22 +309,9 @@ func (s *fleetScreen) yardBody(m *Model, w, h int) []string {
 		costStr(th, scaleRes(engine.Cost(sel.ID, 1), y.count), p.Res),
 		dur(unit*time.Duration(y.count))))
 
-	top = append(top, fg(th.Dim).Render(cell("NAVE", 20)+cell("EN", 5)+cell("VEL", 9)+cell("CARGA", 8)+"TIEMPO/U"))
-	for i, d := range engine.Data.Ships {
-		cur, name := "  ", fg(th.Fg)
-		if i == y.cur {
-			cur, name = fg(th.Accent).Bold(true).Render("▸ "), fg(th.Accent).Bold(true)
-		}
-		top = append(top, cur+cell(name.Render(d.Name), 18)+" "+
-			cell(num(float64(p.Ships[d.ID])), 5)+" "+
-			cell(speedStr(engine.ShipSpeed(pl, d.ID)), 9)+" "+
-			cell(num(d.Cargo), 8)+" "+
-			dur(m.U.Duration(p, d.ID, 1)))
-		req := fg(th.Dim).Render("requisitos cumplidos")
-		if miss := engine.Missing(pl, p, d.ID); len(miss) > 0 {
-			req = fg(th.Bad).Render("requiere: " + strings.Join(miss, ", "))
-		}
-		top = append(top, "    "+costStr(th, engine.Cost(d.ID, 1), p.Res)+"  "+req)
+	top = append(top, fg(th.Dim).Render(s.buyHead(w)))
+	for i, d := range items {
+		top = append(top, s.buyRow(m, i == y.cur, d, w)...)
 	}
 	top = append(top, fg(th.Dim).Render("↵ construir · ↑↓ elegir · 0-9 +/- cantidad · esc libera"), "")
 
@@ -290,16 +319,76 @@ func (s *fleetScreen) yardBody(m *Model, w, h int) []string {
 	if sel.Desc != "" {
 		top = append(top, fg(th.Dim).Italic(true).Render("“"+sel.Desc+"”"))
 	}
-	drive, _ := engine.Def(sel.Drive)
-	top = append(top, fg(th.Dim).Render(fmt.Sprintf("Velocidad base %s · carga %s · plasma base %s · propulsión %s nv %d",
-		speedStr(sel.Speed), num(sel.Cargo), num(sel.Fuel), drive.Name, pl.Research[sel.Drive])))
+	st, _ := engine.Def(sel.ID)
+	if def || w < wideShipW {
+		top = append(top, fg(th.Dim).Render(fmt.Sprintf("Ataque %s · escudo %s · casco %s",
+			num(st.Attack), num(st.Shield), num(st.Hull))))
+	}
+	if !def {
+		drive, _ := engine.Def(sel.Drive)
+		top = append(top, fg(th.Dim).Render(fmt.Sprintf("Velocidad base %s · carga %s · plasma base %s · propulsión %s nv %d",
+			speedStr(sel.Speed), num(sel.Cargo), num(sel.Fuel), drive.Name, pl.Research[sel.Drive])))
+	}
 
-	hist := history(m, func(ev engine.Event) bool { return ev.Kind == engine.EvShipsBuilt && ev.Coords == p.Coords })
-	return fill(th, top, h, "HISTORIAL DEL ASTILLERO", hist)
+	title, built := "HISTORIAL DEL ASTILLERO", func(name string) bool { return !isDefenseName(name) }
+	if def {
+		title, built = "HISTORIAL DE DEFENSAS", isDefenseName
+	}
+	hist := history(m, func(ev engine.Event) bool {
+		return ev.Kind == engine.EvShipsBuilt && ev.Coords == p.Coords && built(ev.Detail)
+	})
+	return fill(th, top, h, title, hist)
 }
 
-func (s *fleetScreen) yardKey(m *Model, k string, d int, digit bool) {
-	y := &s.yard
+// buyHead es la cabecera de la tabla de compra.
+func (s *fleetScreen) buyHead(w int) string {
+	if s.sec == secDefense {
+		return "  " + cell("DEFENSA", 16) + " " + cell("EN", 4) + " " + cell("ATQ", 7) + " " +
+			cell("ESC", 7) + " " + cell("CASCO", 7) + " TIEMPO/U"
+	}
+	head := "  " + cell("NAVE", 18) + " " + cell("EN", 5) + " " + cell("VEL", 9) + " " + cell("CARGA", 8) + " TIEMPO/U"
+	if w >= wideShipW {
+		head += " " + cell("ATQ", 7) + " " + cell("ESC", 7) + " CASCO"
+	}
+	return head
+}
+
+// buyRow son las dos líneas de un ítem: la fila (cuántos hay, stats y tiempo) y el
+// coste con los requisitos.
+func (s *fleetScreen) buyRow(m *Model, sel bool, d engine.ItemDef, w int) []string {
+	th := m.th()
+	p, pl := m.Planet(), m.U.Player(PlayerID)
+	cur, name := "  ", fg(th.Fg)
+	if sel {
+		cur, name = fg(th.Accent).Bold(true).Render("▸ "), fg(th.Accent).Bold(true)
+	}
+	st, _ := engine.Def(d.ID)
+	var row string
+	if s.sec == secDefense {
+		row = cur + cell(name.Render(d.Name), 16) + " " + cell(num(float64(p.Defense[d.ID])), 4) + " " +
+			cell(num(st.Attack), 7) + " " + cell(num(st.Shield), 7) + " " + cell(num(st.Hull), 7) + " " +
+			dur(m.U.Duration(p, d.ID, 1))
+	} else {
+		row = cur + cell(name.Render(d.Name), 18) + " " +
+			cell(num(float64(p.Ships[d.ID])), 5) + " " +
+			cell(speedStr(engine.ShipSpeed(pl, d.ID)), 9) + " " +
+			cell(num(d.Cargo), 8) + " " + dur(m.U.Duration(p, d.ID, 1))
+		if w >= wideShipW {
+			row += " " + cell(num(st.Attack), 7) + " " + cell(num(st.Shield), 7) + " " + num(st.Hull)
+		}
+	}
+	req := fg(th.Dim).Render("requisitos cumplidos")
+	if miss := engine.Missing(pl, p, d.ID); len(miss) > 0 {
+		req = fg(th.Bad).Render("requiere: " + strings.Join(miss, ", "))
+	}
+	if d.Max > 0 {
+		req = fg(th.Accent2).Render(fmt.Sprintf("máx. %d · ", d.Max)) + req
+	}
+	return []string{row, "    " + costStr(th, engine.Cost(d.ID, 1), p.Res) + "  " + req}
+}
+
+func (s *fleetScreen) buyKey(m *Model, k string, d int, digit bool) {
+	y := s.buyForm()
 	if digit {
 		y.count = typeDigit(y.count, d, 1, 9999, s.typing)
 		s.typing = true
@@ -319,14 +408,16 @@ func (s *fleetScreen) yardKey(m *Model, k string, d int, digit bool) {
 	case "enter":
 		s.build(m)
 	}
-	y.cur = clampi(y.cur, 0, len(engine.Data.Ships)-1)
+	y.cur = clampi(y.cur, 0, len(buyItems(s.sec))-1)
 }
 
-// build encarga la tanda de la nave enfocada.
+// build encarga la tanda de la nave o defensa enfocada. Las defensas comparten la
+// cola del astillero, y el motor avisa si la cúpula ya está.
 func (s *fleetScreen) build(m *Model) {
-	id := engine.Data.Ships[s.yard.cur].ID
-	if err := m.applyCmd(engine.Command{Kind: engine.CmdBuildShips, Item: id, Count: s.yard.count}); err == nil {
-		m.say(fmt.Sprintf("%s × %d en cola. Primera unidad en %s.", shipName(id), s.yard.count,
+	y := s.buyForm()
+	id := buyItems(s.sec)[y.cur].ID
+	if err := m.applyCmd(engine.Command{Kind: engine.CmdBuildShips, Item: id, Count: y.count}); err == nil {
+		m.say(fmt.Sprintf("%s × %d en cola. Primera unidad en %s.", shipName(id), y.count,
 			dur(m.U.Duration(m.Planet(), id, 1))))
 	}
 }
@@ -420,6 +511,10 @@ func (s *fleetScreen) summary(m *Model, pr sendPlan) []string {
 		out = append(out, fg(th.Dim).Render("Posición vacía · "+m.U.SystemName(sd.to.G, sd.to.S)), "")
 	}
 
+	capName := "Capacidad"
+	if pr.mission == engine.MissionAttack {
+		capName = "Botín máx."
+	}
 	row := func(k, v string) string {
 		return fg(th.Dim).Render(fmt.Sprintf("%-10s", k)) + " " + fg(th.Fg).Render(v)
 	}
@@ -435,9 +530,12 @@ func (s *fleetScreen) summary(m *Model, pr sendPlan) []string {
 		row("Llegada", dash(func() string { return loreDate(m.U.Now.Add(pr.dur)) })),
 		row("Regreso", dash(func() string { return loreDate(m.U.Now.Add(2 * pr.dur)) })),
 		row("Consumo", dash(func() string { return num(pr.fuel) + " PL" })),
-		row("Capacidad", num(pr.cap)),
+		row(capName, num(pr.cap)),
 		row("Carga", num(sumRes(sd.cargo))),
 		"")
+	if pr.mission == engine.MissionAttack && !s.spied(m) {
+		out = append(out, fg(th.Dim).Render("Sin due diligence previa: compra a ciegas"))
+	}
 	if len(pr.missing) == 0 {
 		return append(out, fg(th.Good).Render("Listo para enviar."))
 	}
@@ -658,7 +756,7 @@ func (s *fleetScreen) launch(m *Model) {
 		s.send.to, loreDate(f.Arrive)))
 	s.send.ships, s.send.cargo = map[string]int{}, engine.Resources{}
 	s.sec = secFlight
-	s.fl.cur = len(s.flights(m)) - 1
+	s.fl.cur = slices.Index(s.flights(m), f)
 }
 
 // avail son los tipos de nave que tiene la filial, en el orden del balance.
@@ -740,6 +838,9 @@ func (s *fleetScreen) flightBody(m *Model, w, h int) []string {
 
 // flightRow dibuja una flota en tres líneas: misión y ruta, naves y carga, y tramo.
 func (s *fleetScreen) flightRow(m *Model, f *engine.Fleet, sel bool) []string {
+	if f.Owner != PlayerID {
+		return s.raidRow(m, f, sel)
+	}
 	th := m.th()
 	cur, name := "  ", fg(th.Fg)
 	if sel {
@@ -801,6 +902,10 @@ func (s *fleetScreen) cancelFlight(m *Model) {
 		return
 	}
 	f := fs[clampi(s.fl.cur, 0, len(fs)-1)]
+	if f.Owner != PlayerID {
+		m.say("LEDGER-7: una incursión de la ACU no se cancela. Se defiende, o se paga.")
+		return
+	}
 	if f.Back {
 		m.say("LEDGER-7: esa flota ya vuelve a casa. El regreso no se cancela, se paga.")
 		return
@@ -810,7 +915,8 @@ func (s *fleetScreen) cancelFlight(m *Model) {
 	}
 }
 
-// flights son las flotas del jugador, en orden de salida.
+// flights son las flotas del jugador, en orden de salida, y al final las incursiones
+// de la ACU que vienen hacia sus filiales.
 func (s *fleetScreen) flights(m *Model) []*engine.Fleet {
 	var out []*engine.Fleet
 	for _, f := range m.U.Fleets {
@@ -818,7 +924,74 @@ func (s *fleetScreen) flights(m *Model) []*engine.Fleet {
 			out = append(out, f)
 		}
 	}
+	return append(out, incomingRaids(m)...)
+}
+
+// raidRow dibuja una incursión de la ACU en tres líneas: a qué filial va, con cuántos
+// drones y cuánto falta. No se cancela.
+func (s *fleetScreen) raidRow(m *Model, f *engine.Fleet, sel bool) []string {
+	th := m.th()
+	cur := "  "
+	if sel {
+		cur = fg(th.Accent).Bold(true).Render("▸ ")
+	}
+	to := f.To.String()
+	if t := m.U.PlanetAt(f.To); t != nil {
+		to = t.Name
+	}
+	from := "?"
+	if o := m.U.Planet(f.Origin); o != nil {
+		from = o.Name
+	}
+	prog, left, _ := legProgress(m, f)
+	return []string{
+		cur + fg(th.Bad).Bold(true).Render("INCURSIÓN ACU → "+to+", llega en "+dur(left)),
+		fg(th.Dim).Render("    " + shipName("acu_drone") + " ×" + num(float64(f.Ships["acu_drone"])) + " · desde " + from),
+		"    " + fg(th.Bad).Render(fx.Bar(prog, 16)) + " " + fg(th.Dim).Render("ida · no se cancela"),
+	}
+}
+
+// raidAlert es el aviso de la barra superior: la cuenta atrás de la incursión más
+// próxima. Parpadea cada medio segundo (15 fotogramas de 1/30 s) cambiando de color,
+// sin cambiar de ancho. "" si no viene ninguna.
+func raidAlert(m *Model) string {
+	rs := incomingRaids(m)
+	if len(rs) == 0 {
+		return ""
+	}
+	th := m.th()
+	st := fg(th.Bad).Bold(true)
+	if (m.frame/15)%2 == 1 {
+		st = fg(th.Dim)
+	}
+	left := max(rs[0].Arrive.Sub(m.U.Now), 0)
+	return "  " + st.Render("⚠ INCURSIÓN "+dur(left))
+}
+
+// incomingRaids son las incursiones de la ACU que van hacia una filial del jugador,
+// por orden de llegada. Las que ya vuelven no cuentan.
+func incomingRaids(m *Model) []*engine.Fleet {
+	var out []*engine.Fleet
+	for _, f := range m.U.Fleets {
+		if f.Owner != "acu" || f.Mission != engine.MissionAttack || f.Back {
+			continue
+		}
+		if t := m.U.PlanetAt(f.To); t != nil && t.Owner == PlayerID {
+			out = append(out, f)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *engine.Fleet) int { return a.Arrive.Compare(b.Arrive) })
 	return out
+}
+
+// spied dice si hay un informe de due diligence sobre el destino de ENVIAR.
+func (s *fleetScreen) spied(m *Model) bool {
+	for _, r := range m.U.Player(PlayerID).Reports {
+		if r.Kind == engine.ReportSpy && r.Coords == s.send.to {
+			return true
+		}
+	}
+	return false
 }
 
 // hangars es lo aparcado en cada filial y, debajo, los objetivos más cercanos.
@@ -895,8 +1068,8 @@ func (s *fleetScreen) key(m *Model, k string) {
 		return
 	}
 	switch s.sec {
-	case secYard:
-		s.yardKey(m, k, d, digit)
+	case secYard, secDefense:
+		s.buyKey(m, k, d, digit)
 	case secSend:
 		s.sendKey(m, k, d, digit)
 	default:
@@ -923,12 +1096,13 @@ func (s *fleetScreen) click(m *Model, c clickMsg) {
 	}
 	y := c.Y - 1 // línea del cuerpo
 	switch s.sec {
-	case secYard:
-		if row := (y - 4) / 2; y >= 4 && row < len(engine.Data.Ships) {
-			if row == s.yard.cur {
+	case secYard, secDefense:
+		f := s.buyForm()
+		if row := (y - 4) / 2; y >= 4 && row < len(buyItems(s.sec)) {
+			if row == f.cur {
 				s.build(m)
 			}
-			s.yard.cur = row
+			f.cur = row
 		}
 	case secSend:
 		avail := s.avail(m)

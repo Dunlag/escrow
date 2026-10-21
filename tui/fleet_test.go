@@ -126,7 +126,7 @@ func TestClicksSwitchSectionsAndSelectShip(t *testing.T) {
 	m.Update(key("5"))
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
-	m.Update(click(in.x+lipgloss.Width(tabLabel(0))+2, in.y)) // pestaña ENVIAR
+	m.Update(click(in.x+tabX(secSend)+2, in.y)) // pestaña ENVIAR
 	if sc := m.screens[scrFleet].(*fleetScreen); sc.sec != secSend {
 		t.Fatalf("clic en ENVIAR: sección %d", sc.sec)
 	}
@@ -247,5 +247,99 @@ func TestFirstDigitAfterOpenFleetIsCaptured(t *testing.T) {
 	m.Update(key("3")) // sin m.View() antes
 	if m.cur != scrFleet {
 		t.Fatalf("el dígito cambió de pantalla: cur=%d", m.cur)
+	}
+}
+
+// tabX es la columna donde empieza la pestaña i de FLOTA.
+func tabX(i int) int {
+	x := 0
+	for j := range i {
+		x += lipgloss.Width(tabLabel(j)) + 1
+	}
+	return x
+}
+
+func TestDefenseBuildsTurret(t *testing.T) {
+	m, _ := fleetGame(t)
+	p := m.Planet()
+	m.Update(key("5"))
+	m.Update(key("d"))
+	m.Update(key("enter"))
+	if p.Yard == nil || p.Yard.Item != "laser_turret" {
+		t.Fatalf("cola del astillero: %+v", p.Yard)
+	}
+}
+
+func TestShieldDomeRefusesSecond(t *testing.T) {
+	m, _ := fleetGame(t)
+	p := m.Planet()
+	m.U.Player(PlayerID).Research["shield_tech"] = 2
+	p.Defense = map[string]int{"shield_dome": 1}
+	m.Update(key("5"))
+	m.Update(key("d"))
+	for range 4 { // de la torreta láser a la cúpula
+		m.Update(down)
+	}
+	n := len(m.led.lines)
+	m.Update(key("enter"))
+	if p.Yard != nil {
+		t.Fatalf("encargó una segunda cúpula: %+v", p.Yard)
+	}
+	if len(m.led.lines) == n || !strings.Contains(m.led.lines[len(m.led.lines)-1], "límite") {
+		t.Fatalf("sin aviso del límite: %q", m.led.lines)
+	}
+}
+
+func TestDefenseSectionShowsMaxAndSharedQueue(t *testing.T) {
+	m, _ := fleetGame(t)
+	m.Update(key("5"))
+	m.Update(key("d"))
+	out := m.View().Content
+	for _, want := range []string{"DEFENSA", "compartida con ASTILLERO", "máx. 1", "Cúpula de escudo"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("DEFENSA sin %q", want)
+		}
+	}
+}
+
+func TestAttackSummaryShowsLootAndNoIntel(t *testing.T) {
+	m, _ := fleetGame(t)
+	m.Planet().Ships = map[string]int{"light_fighter": 2}
+	m.openFleet(rival(t, m).Coords, engine.MissionAttack)
+	out := m.View().Content
+	for _, want := range []string{"Botín máx.", "Sin due diligence previa: compra a ciegas"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ENVIAR de adquisición sin %q", want)
+		}
+	}
+}
+
+func TestRaidShowsInFlightsAndCannotBeCancelled(t *testing.T) {
+	m, _ := fleetGame(t)
+	p := m.Planet()
+	m.U.Fleets = append(m.U.Fleets, &engine.Fleet{Owner: "acu", Mission: engine.MissionAttack, To: p.Coords,
+		Ships: map[string]int{"acu_drone": 2}, Arrive: m.U.Now.Add(time.Hour)})
+	m.Update(key("5"))
+	m.Update(key("v"))
+	out := m.View().Content
+	if want := "INCURSIÓN ACU → " + p.Name + ", llega en 01:00:00"; !strings.Contains(out, want) {
+		t.Fatalf("EN VUELO sin %q", want)
+	}
+	m.Update(key("x"))
+	if len(m.U.Fleets) != 1 || m.U.Fleets[0].Owner != "acu" {
+		t.Fatalf("la incursión se canceló: %+v", m.U.Fleets)
+	}
+}
+
+func TestRaidAlertInTopBarFitsEightyColumns(t *testing.T) {
+	m, _ := game(t)
+	m.Update(tea.WindowSizeMsg{Width: MinW, Height: MinH})
+	p := m.Planet()
+	m.U.Fleets = append(m.U.Fleets, &engine.Fleet{Owner: "acu", Mission: engine.MissionAttack, To: p.Coords,
+		Arrive: m.U.Now.Add(3*time.Minute + 12*time.Second)})
+	fits(t, m.View().Content, MinW, MinH)
+	bar := m.viewTopBar()
+	if !strings.Contains(bar, "INCURSIÓN 00:03:12") || lipgloss.Width(bar) > MinW-2 {
+		t.Fatalf("la barra no muestra la incursión entera (%d celdas): %q", lipgloss.Width(bar), bar)
 	}
 }
