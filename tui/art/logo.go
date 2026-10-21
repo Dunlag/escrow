@@ -13,12 +13,13 @@ var LogoGlyphs = map[rune][5]string{
 }
 
 const (
-	logoText   = "ESCROW"
-	logoDepth  = 0.6  // profundidad de cada píxel (en píxeles)
-	logoGap    = 0.06 // hueco entre píxeles contiguos, para que se lean como rejilla
-	logoLetter = 3.6  // radio de la esfera que envuelve una letra
-	logoRadius = 17.7 // radio de la esfera que envuelve la palabra entera
-	logoTilt   = 0.2  // inclinación fija sobre X: leve, para que no se deforme al girar
+	logoText    = "ESCROW"
+	logoDepth   = 0.6  // profundidad de cada píxel (en píxeles)
+	logoGap     = 0.06 // hueco entre píxeles contiguos, para que se lean como rejilla
+	logoStretch = 1.8  // alto de cada píxel: letras altas para que tengan interior, no solo contorno
+	logoLetter  = 5.3  // radio de la esfera que envuelve una letra (√(2,5² + (2,5·1,8)² + 0,3²) + margen)
+	logoRadius  = 18.2 // radio de la esfera que envuelve la palabra entera
+	logoTilt    = 0.2  // inclinación fija sobre X: leve, para que no se deforme al girar
 )
 
 // Logo es ESCROW extruida en 3D. Cada píxel encendido es una caja de profundidad
@@ -30,7 +31,7 @@ func Logo() Scene {
 		Name:   "logo",
 		Radius: logoRadius,
 		// Ancha: la palabra llena el visor a lo ancho y la altura va sobrada.
-		Fit: struct{ X, Y float64 }{X: logoRadius, Y: 3},
+		Fit: struct{ X, Y float64 }{X: logoRadius, Y: 3 * logoStretch},
 		Build: func(t float64) SDF {
 			return RotateX(RotateY(word, 0.5*math.Sin(0.8*t)), logoTilt)
 		},
@@ -48,7 +49,7 @@ func logoSDF() SDF {
 		parts[i] = Translate(Bounded(logoLetterSDF(LogoGlyphs[r]), logoLetter), V(x, 0, 0))
 	}
 	word := Union(parts...)
-	box := Box(V(17.55, 2.55, 0.35)) // la palabra cabe en ±17,5 × ±2,5 × ±0,3
+	box := Box(V(17.55, 2.55*logoStretch, 0.35)) // la palabra cabe en ±17,5 × ±2,5·estirado × ±0,3
 	return func(p Vec3) float64 {
 		if d := box(p); d > 0.5 {
 			return d
@@ -72,8 +73,8 @@ func logoLetterSDF(rows [5]string) SDF {
 				end++
 			}
 			n := float64(end - c + 1)
-			center := V(float64(c+end)/2-2, 2-float64(row), 0) // columna y fila 0..4, centro en 2
-			boxes = append(boxes, Translate(Box(V(n/2-logoGap, 0.5-logoGap, logoDepth/2)), center))
+			center := V(float64(c+end)/2-2, (2-float64(row))*logoStretch, 0) // columna y fila 0..4, centro en 2
+			boxes = append(boxes, Translate(Box(V(n/2-logoGap, 0.5*logoStretch-logoGap, logoDepth/2)), center))
 			c = end
 		}
 	}
