@@ -113,15 +113,17 @@ func (l *itemList) row(m *Model, sp listSpec, i int) string {
 		name = fg(th.Accent).Bold(true)
 	}
 
-	status := ""
+	// La última columna es lo que más importa en cada caso: progreso si está en
+	// cola, requisitos si faltan y, si no, lo que tardará.
+	tail := base.Render(dur(m.U.Duration(p, def.ID, lvl+1)))
 	switch j := sp.job(m); {
 	case j != nil && j.Item == def.ID:
 		total := m.U.Duration(p, def.ID, j.Level)
 		left := max(j.End.Sub(m.U.Now), 0)
 		prog := min(max(1-float64(left)/float64(total), 0), 1)
-		status = fg(th.Accent2).Render(fx.Bar(prog, 12)) + " " + fg(th.Fg).Render(dur(left))
+		tail = fg(th.Accent2).Render(fx.Bar(prog, 10)) + " " + fg(th.Fg).Render(dur(left))
 	case len(miss) > 0:
-		status = fg(th.Dim).Render("requiere: " + strings.Join(miss, ", "))
+		tail = fg(th.Dim).Render("requiere: " + strings.Join(miss, ", "))
 	}
 
 	var costs []string
@@ -136,12 +138,14 @@ func (l *itemList) row(m *Model, sp listSpec, i int) string {
 		costs = append(costs, st.Render(resAbbr[r]+" "+num(v)))
 	}
 
+	// Columnas por prioridad: en el panel mínimo (64 celdas, terminal de 80) caben
+	// nombre, nivel, coste y duración; el progreso de la cola, en terminales más anchas
+	// (y siempre en RESUMEN).
 	return cursor +
 		cell(name.Render(def.Name), 24) + " " +
 		cell(base.Render(fmt.Sprintf("nv %d", lvl)), 5) + " " +
-		cell(base.Render(dur(m.U.Duration(p, def.ID, lvl+1))), 8) + " " +
-		cell(status, 21) + " " +
-		strings.Join(costs, " ")
+		cell(strings.Join(costs, " "), 22) + " " +
+		tail
 }
 
 // scroll deja el cursor dentro de [0, n) y desplaza la lista para que siempre se vea.

@@ -4,7 +4,7 @@ package tui
 const (
 	MinW  = 80
 	MinH  = 24
-	menuW = 18
+	menuW = 14
 )
 
 // rect es una zona de la pantalla en celdas.
