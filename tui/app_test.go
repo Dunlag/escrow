@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -99,6 +100,24 @@ func TestBuildDoneIsAnnounced(t *testing.T) {
 	// Puede haber más avisos (sin Nodo de la Red, la mina nueva deja la Red en déficit).
 	if len(m.led.lines) <= n || !strings.Contains(m.led.lines[n], "Mina de Ferrita") {
 		t.Fatalf("anuncio de obra: %q", m.led.lines)
+	}
+}
+
+func TestQuitDoesNotLoseFailedSave(t *testing.T) {
+	m, _ := game(t)
+	blocker := filepath.Join(t.TempDir(), "archivo")
+	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.opts.SavePath = filepath.Join(blocker, "p.json.gz") // su "directorio" es un archivo
+	if _, cmd := m.Update(key("q")); cmd != nil {
+		t.Fatal("salió aunque el guardado falló")
+	}
+	if !strings.Contains(m.led.lines[len(m.led.lines)-1], "otra vez") {
+		t.Fatalf("sin aviso: %q", m.led.lines)
+	}
+	if _, cmd := m.Update(key("q")); cmd == nil {
+		t.Fatal("la segunda q no sale")
 	}
 }
 

@@ -56,8 +56,9 @@ func (s *settingsScreen) change(m *Model, dir int) {
 		n := len(Themes)
 		m.Cfg.Palette = ((m.Cfg.Palette+dir)%n + n) % n
 	case optSave:
-		m.save()
-		m.say("Partida archivada. Las copias de seguridad son cosa suya, no nuestra.")
+		if m.save() == nil { // si falla, save() ya lo ha dicho
+			m.say("Partida archivada. Las copias de seguridad son cosa suya, no nuestra.")
+		}
 		return
 	}
 	m.saveConfig()
