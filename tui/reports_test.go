@@ -23,7 +23,7 @@ func spyObs(t *testing.T, m *Model, clock *time.Time) engine.Coords {
 	p.Res = engine.Resources{0, 0, 1000}
 	var target engine.Coords
 	for _, q := range m.U.Planets {
-		if q.Owner == "obs" {
+		if q.Owner == "acu" { // sin naves: no derriban el satélite
 			target = q.Coords
 			break
 		}

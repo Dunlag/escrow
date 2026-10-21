@@ -35,6 +35,13 @@ type ItemDef struct {
 	Cargo float64 `json:"cargo,omitempty"` // capacidad de carga
 	Fuel  float64 `json:"fuel,omitempty"`  // consumo base de Plasma
 	Drive string  `json:"drive,omitempty"` // investigación de propulsión que la acelera
+
+	// Naves y defensas: combate. Hull vale (Ferrita + Silicio) / 10 si no se indica.
+	Attack    float64        `json:"attack,omitempty"`
+	Shield    float64        `json:"shield,omitempty"`
+	Hull      float64        `json:"hull,omitempty"`
+	Rapidfire map[string]int `json:"rapidfire,omitempty"` // objetivo -> fuego rápido
+	Max       int            `json:"max,omitempty"`       // defensas: máximo por filial (0 = sin límite)
 }
 
 // Balance son todas las constantes de juego (engine/data/balance.json).
@@ -46,6 +53,8 @@ type Balance struct {
 	Buildings       []ItemDef `json:"buildings"`
 	Research        []ItemDef `json:"research"`
 	Ships           []ItemDef `json:"ships"`
+	NPCShips        []ItemDef `json:"npc_ships"` // no se construyen: drones de la ACU
+	Defenses        []ItemDef `json:"defenses"`
 	Galaxy          GalaxyDef `json:"galaxy"`
 }
 
@@ -58,6 +67,7 @@ var Data Balance
 var defs = map[string]ItemDef{}
 var isBuilding = map[string]bool{}
 var isShip = map[string]bool{}
+var isDefense = map[string]bool{}
 
 func init() {
 	if err := json.Unmarshal(balanceJSON, &Data); err != nil {
@@ -70,11 +80,24 @@ func init() {
 	for _, d := range Data.Research {
 		defs[d.ID] = d
 	}
-	for _, d := range Data.Ships {
-		defs[d.ID] = d
+	for _, list := range [][]ItemDef{Data.Ships, Data.NPCShips, Data.Defenses} {
+		for _, d := range list {
+			if d.Hull == 0 {
+				d.Hull = (d.Cost[Ferrite] + d.Cost[Silicon]) / 10
+			}
+			defs[d.ID] = d
+		}
+	}
+	for _, d := range append(Data.Ships, Data.NPCShips...) {
 		isShip[d.ID] = true
 	}
+	for _, d := range Data.Defenses {
+		isDefense[d.ID] = true
+	}
 }
+
+// IsDefense dice si id es una defensa planetaria.
+func IsDefense(id string) bool { return isDefense[id] }
 
 // Def devuelve la definición de un edificio, investigación o nave.
 func Def(id string) (ItemDef, bool) {
@@ -166,7 +189,7 @@ func (u *Universe) Duration(p *Planet, id string, level int) time.Duration {
 	switch {
 	case isBuilding[id]:
 		div = Data.BuildDivisor * float64(1+p.Buildings["factory"])
-	case isShip[id]:
+	case isShip[id] || isDefense[id]:
 		div = Data.BuildDivisor * float64(1+p.Buildings["shipyard"])
 	}
 	d := time.Duration((c[Ferrite] + c[Silicon]) / div / u.Speed * float64(time.Hour)).Round(time.Second)

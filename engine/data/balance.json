@@ -21,14 +21,31 @@
     {"id": "chem_drive",   "name": "Propulsión química",   "cost": [400, 0, 600],     "factor": 2,    "requires": {"lab": 1, "grid_tech": 1}},
     {"id": "ion_drive",    "name": "Propulsión iónica",    "cost": [2000, 4000, 600], "factor": 2,    "requires": {"lab": 2, "grid_tech": 1}},
     {"id": "licenses",     "name": "Licencias de filial",  "cost": [4000, 8000, 4000], "factor": 1.75, "requires": {"lab": 3, "chem_drive": 2}},
-    {"id": "counterintel", "name": "Contrainteligencia",   "cost": [200, 1000, 200],  "factor": 2,    "requires": {"lab": 3}}
+    {"id": "counterintel", "name": "Contrainteligencia",   "cost": [200, 1000, 200],  "factor": 2,    "requires": {"lab": 3}},
+    {"id": "weapons_tech", "name": "Sistemas de armas",    "cost": [800, 200, 0],     "factor": 2,    "requires": {"lab": 4}},
+    {"id": "shield_tech",  "name": "Escudos deflectores",  "cost": [200, 600, 0],     "factor": 2,    "requires": {"lab": 6, "grid_tech": 3}},
+    {"id": "armor_tech",   "name": "Blindaje",             "cost": [1000, 0, 0],      "factor": 2,    "requires": {"lab": 2}}
   ],
   "ships": [
-    {"id": "small_cargo", "name": "Carguero ligero", "cost": [2000, 2000, 0],      "speed": 5000,      "cargo": 5000,  "fuel": 10,   "drive": "chem_drive", "requires": {"shipyard": 2, "chem_drive": 2}},
-    {"id": "large_cargo", "name": "Carguero pesado", "cost": [6000, 6000, 0],      "speed": 7500,      "cargo": 25000, "fuel": 50,   "drive": "chem_drive", "requires": {"shipyard": 4, "chem_drive": 6}},
-    {"id": "colony_ship", "name": "Colonizadora",    "cost": [10000, 20000, 10000], "speed": 2500,     "cargo": 7500,  "fuel": 1000, "drive": "ion_drive",  "requires": {"shipyard": 4, "ion_drive": 3}},
-    {"id": "recycler",    "name": "Reciclador",      "cost": [10000, 6000, 2000],  "speed": 2000,      "cargo": 20000, "fuel": 300,  "drive": "chem_drive", "requires": {"shipyard": 4, "chem_drive": 6}},
-    {"id": "probe",       "name": "Satélite espía",  "cost": [0, 1000, 0],         "speed": 100000000, "cargo": 5,     "fuel": 1,    "drive": "chem_drive", "requires": {"shipyard": 3, "chem_drive": 3}}
+    {"id": "small_cargo", "name": "Carguero ligero", "cost": [2000, 2000, 0],      "speed": 5000,      "cargo": 5000,  "fuel": 10,   "drive": "chem_drive", "attack": 5, "shield": 10, "requires": {"shipyard": 2, "chem_drive": 2}},
+    {"id": "large_cargo", "name": "Carguero pesado", "cost": [6000, 6000, 0],      "speed": 7500,      "cargo": 25000, "fuel": 50,   "drive": "chem_drive", "attack": 5, "shield": 25, "requires": {"shipyard": 4, "chem_drive": 6}},
+    {"id": "colony_ship", "name": "Colonizadora",    "cost": [10000, 20000, 10000], "speed": 2500,     "cargo": 7500,  "fuel": 1000, "drive": "ion_drive",  "attack": 50, "shield": 100, "requires": {"shipyard": 4, "ion_drive": 3}},
+    {"id": "recycler",    "name": "Reciclador",      "cost": [10000, 6000, 2000],  "speed": 2000,      "cargo": 20000, "fuel": 300,  "drive": "chem_drive", "attack": 1, "shield": 10, "requires": {"shipyard": 4, "chem_drive": 6}},
+    {"id": "probe",       "name": "Satélite espía",  "cost": [0, 1000, 0],         "speed": 100000000, "cargo": 5,     "fuel": 1,    "drive": "chem_drive", "attack": 0.01, "shield": 0.01, "requires": {"shipyard": 3, "chem_drive": 3}},
+    {"id": "light_fighter", "name": "Caza ligero",     "desc": "Enjambre barato y prescindible. Se compran por cientos y se contabilizan por toneladas.", "cost": [3000, 1000, 0],      "speed": 12500,     "cargo": 50,    "fuel": 20,   "drive": "chem_drive", "attack": 50,   "shield": 10,  "requires": {"shipyard": 1, "chem_drive": 1}, "rapidfire": {"probe": 5}},
+    {"id": "heavy_fighter", "name": "Caza pesado",     "desc": "Blindaje suficiente para sobrevivir a la primera ronda y a la segunda auditoría.", "cost": [6000, 4000, 0],      "speed": 10000,     "cargo": 100,   "fuel": 75,   "drive": "ion_drive",  "attack": 150,  "shield": 25,  "requires": {"shipyard": 3, "ion_drive": 2, "armor_tech": 2}, "rapidfire": {"small_cargo": 3, "probe": 5}},
+    {"id": "cruiser",       "name": "Crucero",         "desc": "Rápido y especializado en convertir cazas ligeros en partidas de amortización.", "cost": [20000, 7000, 2000],  "speed": 15000,     "cargo": 800,   "fuel": 300,  "drive": "ion_drive",  "attack": 400,  "shield": 50,  "requires": {"shipyard": 5, "ion_drive": 4}, "rapidfire": {"light_fighter": 6, "laser_turret": 10, "probe": 5}},
+    {"id": "battleship",    "name": "Acorazado",       "desc": "La columna vertebral de la flota. También la partida más grande del seguro.", "cost": [45000, 15000, 0],    "speed": 10000,     "cargo": 1500,  "fuel": 500,  "drive": "ion_drive",  "attack": 1000, "shield": 200, "requires": {"shipyard": 7, "ion_drive": 6}, "rapidfire": {"probe": 5}}
+  ],
+  "npc_ships": [
+    {"id": "acu_drone", "name": "Dron ACU", "desc": "Residuo automatizado de la ACU. Sigue cobrando deudas de una entidad que ya no existe.", "cost": [1500, 500, 0], "speed": 8000, "cargo": 300, "fuel": 0, "attack": 20, "shield": 5, "hull": 200}
+  ],
+  "defenses": [
+    {"id": "laser_turret",    "name": "Torreta láser",    "desc": "Defensa barata. Detiene drones y vendedores ambulantes; poco más.", "cost": [1500, 500, 0],       "attack": 100,  "shield": 25,   "requires": {"shipyard": 1}},
+    {"id": "ion_cannon",      "name": "Cañón de iones",   "desc": "Escudo grueso, disparo modesto. Ideal para alargar una negociación hostil.", "cost": [2000, 6000, 0],      "attack": 150,  "shield": 500,  "requires": {"shipyard": 4, "shield_tech": 2}},
+    {"id": "gauss_cannon",    "name": "Cañón gauss",      "desc": "Acelera ferrita a velocidades que convencen a cualquier consejo de administración.", "cost": [20000, 15000, 2000], "attack": 1100, "shield": 200,  "requires": {"shipyard": 6, "weapons_tech": 3, "shield_tech": 1}},
+    {"id": "plasma_launcher", "name": "Lanzaplasma",      "desc": "La defensa más potente del catálogo. El mantenimiento lo paga usted.", "cost": [50000, 50000, 30000],"attack": 3000, "shield": 300,  "requires": {"shipyard": 8, "weapons_tech": 6}},
+    {"id": "shield_dome",     "name": "Cúpula de escudo", "desc": "Una cúpula para toda la filial. Protege los activos; la reputación, no.", "cost": [10000, 10000, 0],    "attack": 1,    "shield": 2000, "max": 1, "requires": {"shipyard": 1, "shield_tech": 2}}
   ],
   "galaxy": {
     "galaxies": 3, "systems": 60, "positions": 15,

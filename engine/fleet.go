@@ -15,6 +15,7 @@ const (
 	MissionColonize  = "colonize"  // funda una filial en una posición vacía
 	MissionRecycle   = "recycle"   // Reestructuración: recoge escombros
 	MissionSpy       = "spy"       // Due diligence: informe de espionaje
+	MissionAttack    = "attack"    // Adquisición hostil: combate y saqueo
 )
 
 // Tipos de evento (Event.Kind) que emiten las flotas y el astillero.
@@ -28,6 +29,19 @@ const (
 	EvRecycled   = "recycled"
 	EvReport     = "report"
 	EvReturned   = "returned"
+
+	EvBattleWon    = "battle_won" // Detail: nombre del rival
+	EvBattleLost   = "battle_lost"
+	EvRaidIncoming = "raid_incoming" // Detail: filial atacada
+	EvRaidRepelled = "raid_repelled"
+	EvRaided       = "raided"
+	EvProbesLost   = "probes_lost"
+)
+
+// Tipos de informe (Report.Kind). Los informes del M3 no tienen Kind: son de espionaje.
+const (
+	ReportSpy    = "spy"
+	ReportCombat = "combat"
 )
 
 // Errores de flota.
@@ -39,6 +53,7 @@ var (
 	ErrMission  = errors.New("misión desconocida")
 	ErrNoFleet  = errors.New("flota no encontrada o ya de regreso")
 	ErrNoFields = errors.New("sin campos libres: la filial no admite más construcción")
+	ErrMax      = errors.New("límite por filial alcanzado")
 )
 
 // Fleet es una flota en vuelo. Va de From a To; al llegar ejecuta la misión y,
@@ -60,6 +75,8 @@ type Fleet struct {
 
 // Report es un informe de Due diligence. Cuanto más detalle, más secciones.
 type Report struct {
+	Kind      string         `json:"kind,omitempty"`
+	Battle    *BattleResult  `json:"battle,omitempty"` // solo combate
 	At        time.Time      `json:"at"`
 	Coords    Coords         `json:"coords"`
 	Target    string         `json:"target"` // "" si la posición estaba vacía
@@ -146,8 +163,12 @@ func usedFields(p *Planet) int {
 
 // buildShips encola una tanda de c.Count naves de tipo c.Item en el astillero.
 func (u *Universe) buildShips(pl *Player, p *Planet, c Command) error {
-	if !isShip[c.Item] {
+	d := defs[c.Item]
+	if (!isShip[c.Item] && !isDefense[c.Item]) || len(d.Requires) == 0 { // sin requisitos: dron, no se fabrica
 		return ErrUnknownItem
+	}
+	if d.Max > 0 && p.Defense[c.Item]+c.Count > d.Max {
+		return ErrMax
 	}
 	if c.Count <= 0 {
 		return ErrNoShips
@@ -171,10 +192,14 @@ func (u *Universe) buildShips(pl *Player, p *Planet, c Command) error {
 // yardStep entrega una nave del astillero y programa la siguiente.
 func (u *Universe) yardStep(p *Planet) {
 	j := p.Yard
-	if p.Ships == nil {
-		p.Ships = map[string]int{}
+	dst := &p.Ships
+	if isDefense[j.Item] {
+		dst = &p.Defense
 	}
-	p.Ships[j.Item]++
+	if *dst == nil {
+		*dst = map[string]int{}
+	}
+	(*dst)[j.Item]++
 	j.Count--
 	if j.Count > 0 {
 		j.End = j.End.Add(u.Duration(p, j.Item, 1))
@@ -217,6 +242,10 @@ func (u *Universe) sendFleet(pl *Player, p *Planet, c Command) error {
 	case MissionRecycle:
 		if c.Ships["recycler"] == 0 {
 			return ErrNoShips
+		}
+	case MissionAttack:
+		if target == nil || target.Owner == pl.ID {
+			return ErrTarget
 		}
 	case MissionSpy:
 		if target != nil && target.Owner == pl.ID {
@@ -326,11 +355,11 @@ func (u *Universe) arrive(f *Fleet) {
 		u.emit(pl, t, EvRecycled, f.To, fmt.Sprintf("%.0f/%.0f", got[Ferrite], got[Silicon]))
 	case MissionSpy:
 		r := u.spy(pl, f)
-		pl.Reports = append(pl.Reports, r)
-		if n := len(pl.Reports); n > 50 {
-			pl.Reports = pl.Reports[n-50:]
-		}
+		addReport(pl, r)
 		u.emit(pl, t, EvReport, f.To, r.Target)
+		u.counterSpy(f, target)
+	case MissionAttack:
+		u.attack(f, target)
 	}
 }
 
@@ -338,7 +367,7 @@ func (u *Universe) arrive(f *Fleet) {
 // y con el número de satélites enviados.
 func (u *Universe) spy(pl *Player, f *Fleet) Report {
 	fields, temp := u.positionStats(f.To)
-	r := Report{At: f.Arrive, Coords: f.To, Fields: fields, Temp: temp, Debris: u.Debris[f.To],
+	r := Report{Kind: ReportSpy, At: f.Arrive, Coords: f.To, Fields: fields, Temp: temp, Debris: u.Debris[f.To],
 		Detail: pl.Research["counterintel"] + f.Ships["probe"]/2}
 	p := u.PlanetAt(f.To)
 	if p == nil {
@@ -353,6 +382,9 @@ func (u *Universe) spy(pl *Player, f *Fleet) Report {
 	}
 	if r.Detail >= 4 {
 		r.Ships = copyMap(p.Ships)
+		for id, n := range p.Defense {
+			r.Ships[id] = n // las defensas van con la flota: es lo que dispara
+		}
 	}
 	if o := u.Player(p.Owner); r.Detail >= 6 && o != nil {
 		r.Research = copyMap(o.Research)
@@ -362,6 +394,10 @@ func (u *Universe) spy(pl *Player, f *Fleet) Report {
 
 // returnHome aterriza la flota en su planeta de origen.
 func (u *Universe) returnHome(f *Fleet) {
+	if f.Owner == npcs[0].ID { // los drones de la ACU se desmontan al volver
+		u.removeFleet(f)
+		return
+	}
 	if home := u.Planet(f.Origin); home != nil && home.Owner == f.Owner {
 		land(home, f)
 	}

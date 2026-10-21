@@ -81,5 +81,41 @@
  ],
  "returned": [
   "Flota de regreso en {coords}. Misión {item} cerrada."
+ ],
+ "battle_won": [
+  "Adquisición en {coords} cerrada con éxito. {item} acepta las condiciones.",
+  "Victoria contra {item} en {coords}. Las bajas enemigas no figuran en nuestro balance.",
+  "{item} ha sido reestructurado en {coords}. Sin indemnización.",
+  "Operación hostil en {coords} completada. Le felicito; la junta, también."
+ ],
+ "battle_lost": [
+  "Flota liquidada en {coords}. {item} no estaba en venta.",
+  "Pérdida total frente a {item}. La registro como inversión en aprendizaje.",
+  "La operación en {coords} ha fracasado. Sugiero espiar antes de comprar.",
+  "{item} defendió {coords}. Nuestras naves ahora son escombros reciclables."
+ ],
+ "raid_incoming": [
+  "Alerta: drones de la ACU rumbo a {item} ({coords}). Cobran deudas sin acreedor.",
+  "Incursión detectada hacia {coords}. Revise defensas o prepare el inventario de pérdidas.",
+  "Drones residuales apuntan a {item}. La ACU quebró; sus cobradores, no.",
+  "Contacto hostil hacia {item}. Recomiendo torretas; los drones no negocian."
+ ],
+ "raid_repelled": [
+  "Incursión repelida en {item}. Las torretas amortizan su coste.",
+  "Drones de la ACU neutralizados sobre {coords}. Chatarra disponible para reciclar.",
+  "{item} resiste. La deuda de la ACU sigue impagada, como debe ser.",
+  "Defensa exitosa en {coords}. Archivo el incidente como mantenimiento preventivo."
+ ],
+ "raided": [
+  "Los drones han saqueado {item}. Pérdida imputada a seguridad, que no tenemos.",
+  "{item} ha sido vaciada parcialmente. Sugiero invertir en defensas antes que en lamentos.",
+  "Saqueo en {coords}. La ACU cobra lo que nunca le debimos.",
+  "Incursión con éxito sobre {item}. Para ellos. Recomiendo torretas."
+ ],
+ "probes_lost": [
+  "Satélites derribados en {coords}. El objetivo valora su privacidad.",
+  "Perdimos los satélites sobre {coords}. Envíe más o mejore Contrainteligencia.",
+  "{coords} detectó nuestra due diligence. Los satélites no volverán.",
+  "Contraespionaje en {coords}. Gasto en información: total; información: parcial."
  ]
 }

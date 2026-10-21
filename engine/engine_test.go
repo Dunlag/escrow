@@ -163,6 +163,13 @@ func TestSimulation30DaysDeterministic(t *testing.T) {
 		if p.Buildings["ferrite_mine"] < 5 {
 			t.Errorf("la economía no despega: %v", p.Buildings)
 		}
+		raided := false
+		for _, e := range u.Player("p1").Events {
+			raided = raided || e.Kind == EvRaidIncoming
+		}
+		if !raided {
+			t.Error("en 30 días ninguna incursión de drones")
+		}
 		dumps[i], _ = json.Marshal(u)
 	}
 	if string(dumps[0]) != string(dumps[1]) {
