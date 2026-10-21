@@ -145,7 +145,7 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 // tick avanza animaciones (cada fotograma), el universo (cada segundo) y el autoguardado.
 func (m *Model) tick(t time.Time) {
 	m.frame++
-	if m.U == nil {
+	if m.U == nil || m.phase != phaseGame { // en el arranque no avanza ni se guarda
 		return
 	}
 	if t.Sub(m.lastAdvance) >= time.Second {
