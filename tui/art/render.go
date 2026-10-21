@@ -12,6 +12,10 @@ type Scene struct {
 	Build   func(t float64) SDF // el modelo en el instante t (segundos de animación)
 	Radius  float64             // radio de una esfera centrada en el origen que lo contiene entero
 	Accents float64             // fracción de celdas iluminadas que parpadean en rojo (0..1)
+	// Fit son el semiancho y el semialto (en unidades del modelo) que deben caber en
+	// el visor. A cero, se usa Radius en los dos: un modelo cuadrado. Un modelo ancho
+	// (un logo) lo pone para llenar el visor a lo ancho.
+	Fit struct{ X, Y float64 }
 }
 
 // Cell es una celda dibujada. R == 0 significa vacía.
@@ -36,7 +40,7 @@ func Render(s Scene, t float64, w, h int) []Cell {
 		return cells
 	}
 	f := s.Build(t)
-	cam := newCamera(s.Radius, w, h)
+	cam := newCamera(s, w, h)
 
 	hit := make([]bool, w*h)
 	pts := make([]Vec3, w*h)
@@ -114,22 +118,31 @@ var brailleBit = [subH][subW]int{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40
 // camera es una cámara en perspectiva en (0,0,-dist) mirando al origen, encuadrada
 // para que la esfera envolvente quepa en el visor.
 type camera struct {
-	eye         Vec3
-	r, unit     float64 // radio envolvente y tamaño de un subpíxel en el plano z=0
-	cx, cy      float64 // centro de la imagen en subpíxeles
-	eps, light0 float64
-	sun         Vec3
+	eye       Vec3
+	r, unit   float64 // radio envolvente y tamaño de un subpíxel en el plano z=0
+	cx, cy    float64 // centro de la imagen en subpíxeles
+	eps, nEps float64 // fin del rayo (≈ un tercio de subpíxel) y paso de la normal
+	sun       Vec3
 }
 
-func newCamera(r float64, w, h int) camera {
+func newCamera(s Scene, w, h int) camera {
+	r := s.Radius
+	fx, fy := s.Fit.X, s.Fit.Y
+	if fx == 0 && fy == 0 {
+		fx, fy = r, r
+	}
 	W, H := float64(w*subW), float64(h*subH)
 	return camera{
-		eye:  V(0, 0, -3.2*r),
-		r:    r,
-		unit: 2.3 * r / min(W, H), // diámetro + margen en la dimensión menor
+		eye: V(0, 0, -3.2*r),
+		r:   r,
+		// Lo que pide el encuadre más grande, con margen: con fx = fy = r es 2.3·r/min(W, H).
+		unit: 2.3 * max(fx/W, fy/H),
 		cx:   W / 2, cy: H / 2,
-		eps: 1e-3 * r,
-		sun: V(-0.6, 0.7, -0.8).Norm(), // luz desde arriba a la izquierda, por delante
+		// Un rayo se da por llegado a un tercio de subpíxel de la superficie: más
+		// precisión no se ve y, en piezas finas, multiplica los pasos.
+		eps:  0.35 * 2.3 * max(fx/W, fy/H),
+		nEps: 2e-3 * r,
+		sun:  V(-0.6, 0.7, -0.8).Norm(), // luz desde arriba a la izquierda, por delante
 	}
 }
 
@@ -160,7 +173,7 @@ func (c camera) march(f SDF, sx, sy float64) (Vec3, bool) {
 
 // light devuelve la luz (0..1) en p: ambiente + difusa con la normal por tetraedro.
 func (c camera) light(f SDF, p Vec3) float64 {
-	e := c.eps * 2
+	e := c.nEps
 	k := [4]Vec3{V(1, -1, -1), V(-1, -1, 1), V(-1, 1, -1), V(1, 1, 1)}
 	var n Vec3
 	for _, v := range k {
