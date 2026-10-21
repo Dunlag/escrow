@@ -13,6 +13,9 @@ const (
 	CmdResearch       = "research"
 	CmdCancelBuild    = "cancel_build"
 	CmdCancelResearch = "cancel_research"
+	CmdBuildShips     = "build_ships"
+	CmdSendFleet      = "send_fleet"
+	CmdCancelFleet    = "cancel_fleet"
 )
 
 // Command es la única forma de cambiar el universo. Se puede serializar, así que
@@ -22,6 +25,14 @@ type Command struct {
 	Player string `json:"player"`
 	Planet string `json:"planet"`
 	Item   string `json:"item,omitempty"`
+
+	Count   int            `json:"count,omitempty"`   // build_ships: cuántas naves
+	Ships   map[string]int `json:"ships,omitempty"`   // send_fleet: naves que salen
+	To      Coords         `json:"to,omitempty"`      // send_fleet: destino
+	Mission string         `json:"mission,omitempty"` // send_fleet: misión
+	Cargo   Resources      `json:"cargo,omitempty"`   // send_fleet: carga
+	Speed   int            `json:"speed,omitempty"`   // send_fleet: % de velocidad (10-100)
+	Fleet   int            `json:"fleet,omitempty"`   // cancel_fleet: id de la flota
 }
 
 // Errores que la UI puede mostrar tal cual.
@@ -48,13 +59,16 @@ func (u *Universe) Apply(c Command, now time.Time) error {
 		if p.Build != nil {
 			return ErrBusy
 		}
+		if p.Fields > 0 && usedFields(p) >= p.Fields {
+			return ErrNoFields
+		}
 		job, err := u.start(pl, p, c.Item, p.Buildings[c.Item]+1)
 		if err != nil {
 			return err
 		}
 		p.Build = job
 	case CmdResearch:
-		if _, ok := defs[c.Item]; !ok || isBuilding[c.Item] {
+		if _, ok := defs[c.Item]; !ok || isBuilding[c.Item] || isShip[c.Item] {
 			return ErrUnknownItem
 		}
 		if pl.Lab != nil {
@@ -80,6 +94,12 @@ func (u *Universe) Apply(c Command, now time.Time) error {
 			src.Res = add(src.Res, pl.Lab.Cost)
 		}
 		pl.Lab = nil
+	case CmdBuildShips:
+		return u.buildShips(pl, p, c)
+	case CmdSendFleet:
+		return u.sendFleet(pl, p, c)
+	case CmdCancelFleet:
+		return u.cancelFleet(pl, c.Fleet)
 	default:
 		return fmt.Errorf("comando desconocido: %q", c.Kind)
 	}
