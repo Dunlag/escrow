@@ -12,10 +12,27 @@
     {"id": "lab",              "name": "Laboratorio de I+D", "desc": "Donde el futuro se cosecha y el presente se vende. Acelera la investigación, previo pago.",        "cost": [200, 400, 200],  "factor": 2},
     {"id": "ferrite_store",    "name": "Almacén de Ferrita", "desc": "Espacio para metal que nadie quiere, hasta que lo quiere alguien con más naves.",        "cost": [1000, 0, 0],     "factor": 2, "stores": [1, 0, 0]},
     {"id": "silicon_store",    "name": "Bóveda de Silicio", "desc": "Bóveda climatizada. Advertencia: la bóveda vale más que su contenido.",         "cost": [1000, 500, 0],   "factor": 2, "stores": [0, 1, 0]},
+    {"id": "shipyard",         "name": "Astillero orbital",         "cost": [400, 200, 100],  "factor": 2, "requires": {"factory": 2}},
     {"id": "plasma_tank",      "name": "Tanque de Plasma", "desc": "Se llena de plasma y, ocasionalmente, se vacía en llamas. Cobertura del seguro: parcial.",          "cost": [1000, 1000, 0],  "factor": 2, "stores": [0, 0, 1]}
   ],
   "research": [
     {"id": "grid_tech", "name": "Tecnología de la Red", "desc": "Más rendimiento de la Red, mismo consumo, menos explicaciones a la junta.",  "cost": [0, 800, 400], "factor": 2, "requires": {"lab": 1}},
-    {"id": "computing", "name": "Computación cuántica", "desc": "El único lugar donde el tiempo se vende a granel. Requisito de casi todo lo rentable.",  "cost": [0, 400, 600], "factor": 2, "requires": {"lab": 1}}
-  ]
+    {"id": "computing", "name": "Computación cuántica", "desc": "El único lugar donde el tiempo se vende a granel. Requisito de casi todo lo rentable.",  "cost": [0, 400, 600], "factor": 2, "requires": {"lab": 1}},
+    {"id": "chem_drive",   "name": "Propulsión química",   "cost": [400, 0, 600],     "factor": 2,    "requires": {"lab": 1, "grid_tech": 1}},
+    {"id": "ion_drive",    "name": "Propulsión iónica",    "cost": [2000, 4000, 600], "factor": 2,    "requires": {"lab": 2, "grid_tech": 1}},
+    {"id": "licenses",     "name": "Licencias de filial",  "cost": [4000, 8000, 4000], "factor": 1.75, "requires": {"lab": 3, "chem_drive": 2}},
+    {"id": "counterintel", "name": "Contrainteligencia",   "cost": [200, 1000, 200],  "factor": 2,    "requires": {"lab": 3}}
+  ],
+  "ships": [
+    {"id": "small_cargo", "name": "Carguero ligero", "cost": [2000, 2000, 0],      "speed": 5000,      "cargo": 5000,  "fuel": 10,   "drive": "chem_drive", "requires": {"shipyard": 2, "chem_drive": 2}},
+    {"id": "large_cargo", "name": "Carguero pesado", "cost": [6000, 6000, 0],      "speed": 7500,      "cargo": 25000, "fuel": 50,   "drive": "chem_drive", "requires": {"shipyard": 4, "chem_drive": 6}},
+    {"id": "colony_ship", "name": "Colonizadora",    "cost": [10000, 20000, 10000], "speed": 2500,     "cargo": 7500,  "fuel": 1000, "drive": "ion_drive",  "requires": {"shipyard": 4, "ion_drive": 3}},
+    {"id": "recycler",    "name": "Reciclador",      "cost": [10000, 6000, 2000],  "speed": 2000,      "cargo": 20000, "fuel": 300,  "drive": "chem_drive", "requires": {"shipyard": 4, "chem_drive": 6}},
+    {"id": "probe",       "name": "Satélite espía",  "cost": [0, 1000, 0],         "speed": 100000000, "cargo": 5,     "fuel": 1,    "drive": "chem_drive", "requires": {"shipyard": 3, "chem_drive": 3}}
+  ],
+  "galaxy": {
+    "galaxies": 3, "systems": 60, "positions": 15,
+    "fields": [48, 53, 55, 163, 178, 190, 163, 168, 183, 151, 153, 163, 98, 93, 90],
+    "occupancy": 0.1, "debris": 0.08
+  }
 }

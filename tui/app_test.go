@@ -132,7 +132,7 @@ func TestQuitSavesAndResumes(t *testing.T) {
 	if err := save.Load(m.opts.SavePath, &u); err != nil {
 		t.Fatal(err)
 	}
-	if u.Planets[0].Build == nil {
+	if u.Planet(PlayerID + "-home").Build == nil {
 		t.Fatal("la obra en curso no se guardó")
 	}
 }

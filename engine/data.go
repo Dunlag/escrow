@@ -18,7 +18,7 @@ const (
 // Resources son cantidades de Ferrita, Silicio cuántico y Plasma.
 type Resources [3]float64
 
-// ItemDef define un edificio o una investigación.
+// ItemDef define un edificio, una investigación o una nave.
 type ItemDef struct {
 	ID       string         `json:"id"`
 	Name     string         `json:"name"`
@@ -29,6 +29,12 @@ type ItemDef struct {
 	Energy   float64        `json:"energy,omitempty"`   // >0 genera Red, <0 la consume
 	Stores   Resources      `json:"stores,omitempty"`   // 1 en el recurso que almacena
 	Requires map[string]int `json:"requires,omitempty"` // id -> nivel mínimo
+
+	// Solo naves.
+	Speed float64 `json:"speed,omitempty"` // velocidad base
+	Cargo float64 `json:"cargo,omitempty"` // capacidad de carga
+	Fuel  float64 `json:"fuel,omitempty"`  // consumo base de Plasma
+	Drive string  `json:"drive,omitempty"` // investigación de propulsión que la acelera
 }
 
 // Balance son todas las constantes de juego (engine/data/balance.json).
@@ -39,6 +45,8 @@ type Balance struct {
 	ResearchDivisor float64   `json:"research_divisor"`
 	Buildings       []ItemDef `json:"buildings"`
 	Research        []ItemDef `json:"research"`
+	Ships           []ItemDef `json:"ships"`
+	Galaxy          GalaxyDef `json:"galaxy"`
 }
 
 //go:embed data/balance.json
@@ -49,6 +57,7 @@ var Data Balance
 
 var defs = map[string]ItemDef{}
 var isBuilding = map[string]bool{}
+var isShip = map[string]bool{}
 
 func init() {
 	if err := json.Unmarshal(balanceJSON, &Data); err != nil {
@@ -61,9 +70,13 @@ func init() {
 	for _, d := range Data.Research {
 		defs[d.ID] = d
 	}
+	for _, d := range Data.Ships {
+		defs[d.ID] = d
+		isShip[d.ID] = true
+	}
 }
 
-// Def devuelve la definición de un edificio o investigación.
+// Def devuelve la definición de un edificio, investigación o nave.
 func Def(id string) (ItemDef, bool) {
 	d, ok := defs[id]
 	return d, ok
@@ -76,10 +89,21 @@ func Cost(id string, level int) Resources {
 	return Resources{d.Cost[0] * k, d.Cost[1] * k, d.Cost[2] * k}
 }
 
-// levelCurve es la curva de producción y consumo de OGame: L·1.1^L.
+// levelCurve es la curva de producción y consumo de OGame: L·1.1^L. Va en tabla:
+// se evalúa para cada edificio de cada planeta (cientos) en cada evento.
 func levelCurve(l int) float64 {
+	if l < len(curve) {
+		return curve[l]
+	}
 	return float64(l) * math.Pow(1.1, float64(l))
 }
+
+var curve = func() (t [64]float64) {
+	for l := range t {
+		t[l] = float64(l) * math.Pow(1.1, float64(l))
+	}
+	return
+}()
 
 // Energy devuelve la Red generada y consumida en un planeta.
 func Energy(p *Planet) (prod, cons float64) {
@@ -107,11 +131,15 @@ func (u *Universe) Rates(p *Planet) Resources {
 			r[i] += d.Produces[i] * k
 		}
 	}
+	r[Plasma] *= plasmaTempFactor(p.Temp)
 	for i := range r {
 		r[i] = (r[i] + Data.BaseIncome[i]) * u.Speed
 	}
 	return r
 }
+
+// plasmaTempFactor: el Plasma se cosecha mejor en planetas fríos (fórmula de OGame).
+func plasmaTempFactor(temp int) float64 { return max(1.44-0.004*float64(temp), 0.1) }
 
 // Capacity es el máximo almacenable de cada recurso (fórmula de OGame).
 func Capacity(p *Planet) Resources {
@@ -130,12 +158,16 @@ func Capacity(p *Planet) Resources {
 	return c
 }
 
-// Duration es lo que tarda subir id hasta level en el planeta p.
+// Duration es lo que tarda subir id hasta level en el planeta p. Para una nave,
+// lo que tarda una unidad (level 1) en el astillero.
 func (u *Universe) Duration(p *Planet, id string, level int) time.Duration {
 	c := Cost(id, level)
 	div := Data.ResearchDivisor * float64(1+p.Buildings["lab"])
-	if isBuilding[id] {
+	switch {
+	case isBuilding[id]:
 		div = Data.BuildDivisor * float64(1+p.Buildings["factory"])
+	case isShip[id]:
+		div = Data.BuildDivisor * float64(1+p.Buildings["shipyard"])
 	}
 	d := time.Duration((c[Ferrite] + c[Silicon]) / div / u.Speed * float64(time.Hour)).Round(time.Second)
 	return max(d, time.Second)

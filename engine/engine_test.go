@@ -13,7 +13,7 @@ var t0 = time.Date(2491, 1, 1, 0, 0, 0, 0, time.UTC)
 func newGame(speed float64) (*Universe, *Planet) {
 	u := NewUniverse(42, speed, t0)
 	u.AddPlayer("p1", "Test")
-	return u, u.Planets[0]
+	return u, u.Planet("p1-home")
 }
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }

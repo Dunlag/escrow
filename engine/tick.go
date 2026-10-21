@@ -3,47 +3,61 @@ package engine
 import "time"
 
 // Advance simula el universo hasta now. El tiempo es "perezoso": no hay bucle de ticks.
-// Entre dos eventos la producción es constante, así que se integra de golpe. Al
-// terminar cada trabajo las tasas cambian y se sigue desde ahí. Eso hace que el
-// progreso offline (días con el juego cerrado) cueste lo mismo que un segundo.
+// Entre dos eventos la producción es constante, así que se integra de golpe. En
+// cada evento (obra, investigación, nave del astillero, flota que llega o vuelve)
+// el estado cambia y se sigue desde ahí. Eso hace que el progreso offline (días
+// con el juego cerrado) cueste lo mismo que un segundo.
 // Si now es anterior a u.Now no hace nada (el tiempo no retrocede).
 func (u *Universe) Advance(now time.Time) {
 	for {
-		job, finish := u.nextJob()
-		if job == nil || job.End.After(now) {
+		at, do := u.nextEvent()
+		if do == nil || at.After(now) {
 			break
 		}
-		u.accrue(job.End)
-		finish()
+		u.accrue(at)
+		do()
 	}
 	u.accrue(now)
 }
 
-// nextJob devuelve el trabajo que termina antes y la función que lo completa.
-// Los empates se resuelven por orden de slice (planetas, luego jugadores) para
-// que el resultado sea determinista.
-func (u *Universe) nextJob() (*Job, func()) {
-	var best *Job
-	var finish func()
+// nextEvent devuelve el próximo evento y la función que lo ejecuta (nil si no hay).
+// Los empates se resuelven por orden fijo (planetas, jugadores, flotas, y dentro de
+// cada uno por posición en su slice) para que el resultado sea determinista.
+func (u *Universe) nextEvent() (time.Time, func()) {
+	var best time.Time
+	var do func()
+	consider := func(at time.Time, f func()) {
+		if do == nil || at.Before(best) {
+			best, do = at, f
+		}
+	}
 	for _, p := range u.Planets {
-		if j := p.Build; j != nil && (best == nil || j.End.Before(best.End)) {
-			best = j
-			finish = func() {
+		if j := p.Build; j != nil {
+			consider(j.End, func() {
 				p.Buildings[j.Item] = j.Level
 				p.Build = nil
-			}
+			})
+		}
+		if p.Yard != nil {
+			consider(p.Yard.End, func() { u.yardStep(p) })
 		}
 	}
 	for _, pl := range u.Players {
-		if j := pl.Lab; j != nil && (best == nil || j.End.Before(best.End)) {
-			best = j
-			finish = func() {
+		if j := pl.Lab; j != nil {
+			consider(j.End, func() {
 				pl.Research[j.Item] = j.Level
 				pl.Lab = nil
-			}
+			})
 		}
 	}
-	return best, finish
+	for _, f := range u.Fleets {
+		if f.Back {
+			consider(f.Return, func() { u.returnHome(f) })
+		} else {
+			consider(f.Arrive, func() { u.arrive(f) })
+		}
+	}
+	return best, do
 }
 
 // accrue suma la producción desde u.Now hasta t, sin superar la capacidad. Si un
