@@ -68,6 +68,8 @@ type Model struct {
 
 	screens []screen
 	cur     int
+	draft   *fleetDraft // envío de flota preparado desde GALAXIA (nil = ninguno)
+	planet  string      // id de la filial seleccionada ("" = la primera)
 
 	led         ledger
 	boot        bootState
@@ -80,8 +82,33 @@ type Model struct {
 // boot, que ofrecerá "Continuar".
 func New(o Options) *Model {
 	m := &Model{U: o.Universe, opts: o, Cfg: o.Config, now: time.Now}
-	m.screens = []screen{&overviewScreen{}, &assetsScreen{}, &researchScreen{}, &settingsScreen{}}
+	m.screens = []screen{&overviewScreen{}, &assetsScreen{}, &researchScreen{},
+		&galaxyScreen{}, &fleetScreen{}, &reportsScreen{}, &settingsScreen{}}
 	return m
+}
+
+// Índices de las pantallas (orden del menú; tecla = índice + 1).
+const (
+	scrOverview = iota
+	scrAssets
+	scrResearch
+	scrGalaxy
+	scrFleet
+	scrReports
+	scrSettings
+)
+
+// fleetDraft es un envío de flota a medio preparar: GALAXIA lo rellena con una
+// acción rápida (espiar, colonizar…) y FLOTA lo usa como punto de partida.
+type fleetDraft struct {
+	To      engine.Coords
+	Mission string
+}
+
+// openFleet abre FLOTA con el destino y la misión ya puestos.
+func (m *Model) openFleet(to engine.Coords, mission string) {
+	m.draft = &fleetDraft{To: to, Mission: mission}
+	m.cur = scrFleet
 }
 
 // Init arranca el reloj de animación.
@@ -145,8 +172,11 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			return tea.Quit
-		case "1", "2", "3", "4":
+		case "1", "2", "3", "4", "5", "6", "7":
 			m.cur = int(k[0] - '1')
+			return nil
+		case "[", "]":
+			m.cyclePlanet(map[string]int{"[": -1, "]": 1}[k])
 			return nil
 		case "tab":
 			m.cur = (m.cur + 1) % len(m.screens)
@@ -205,14 +235,19 @@ func (m *Model) tick(t time.Time) {
 func (m *Model) startGame(u *engine.Universe) {
 	m.U, m.phase = u, phaseGame
 	away := m.now().Sub(u.Now) // tiempo con el juego cerrado
+	m.led.seq = u.NextEvent    // lo anterior ya se comentó en su sesión
 	m.U.Advance(m.now())
 	m.lastAdvance, m.lastSave = m.now(), m.now()
 	m.led.prev = m.snap()
+	m.readEvents() // lo que pasó con el juego cerrado (flotas que llegaron…)
 	m.welcomeBack(away)
 }
 
-// Planet es la filial seleccionada (por ahora, la primera del jugador).
+// Planet es la filial seleccionada (o la primera, si no hay o ya no es nuestra).
 func (m *Model) Planet() *engine.Planet {
+	if p := m.U.Planet(m.planet); p != nil && p.Owner == PlayerID {
+		return p
+	}
 	for _, p := range m.U.Planets {
 		if p.Owner == PlayerID {
 			return p
@@ -355,4 +390,16 @@ func (m *Model) viewTopBar() string {
 	sep := fg(th.Dim).Render(" │ ")
 	return strings.Join(parts, "  ") + sep + red + sep +
 		fg(th.Dim).Render(fmt.Sprintf("x%g", m.U.Speed)) + sep + fg(th.Dim).Render(loreDate(m.U.Now))
+}
+
+// cyclePlanet cambia a la filial anterior (-1) o siguiente (+1), con vuelta.
+func (m *Model) cyclePlanet(dir int) {
+	ps := m.U.PlanetsOf(PlayerID)
+	cur := m.Planet()
+	for i, p := range ps {
+		if p == cur {
+			m.planet = ps[(i+dir+len(ps))%len(ps)].ID
+			return
+		}
+	}
 }

@@ -54,5 +54,32 @@
   "Regreso registrado tras {hours} h. He seguido facturando en su nombre.",
   "{hours} h de ausencia. Las minas no preguntaron por usted.",
   "Vuelve tras {hours} h. Todo sigue en marcha. Le esperaba con impaciencia calculada."
+ ],
+ "ships_built": [
+  "Astillero: tanda de {item} entregada. Las garantías no cubren el vacío."
+ ],
+ "delivered": [
+  "Carga entregada en {item} ({coords}). Albarán firmado por nadie."
+ ],
+ "deployed": [
+  "Flota desplegada en {item}. Nuevo centro de costes operativo."
+ ],
+ "colonized": [
+  "Filial fundada en {coords}: {item}. El tribunal ya ha cobrado la tasa."
+ ],
+ "no_license": [
+  "Colonización en {coords} denegada: sin licencias de filial. La burocracia también es un arma."
+ ],
+ "occupied": [
+  "{coords} ya tiene dueño: {item}. La colonizadora regresa con su orgullo intacto."
+ ],
+ "recycled": [
+  "Reestructuración en {coords} completada. Recuperado (Fe/SQ): {item}."
+ ],
+ "report": [
+  "Informe de due diligence sobre {coords} archivado. Lectura recomendada antes de cualquier oferta hostil."
+ ],
+ "returned": [
+  "Flota de regreso en {coords}. Misión {item} cerrada."
  ]
 }

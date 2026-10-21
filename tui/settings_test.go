@@ -13,9 +13,8 @@ import (
 func settings(t *testing.T) *Model {
 	t.Helper()
 	m, _ := game(t)
-	m.Update(key("3"))
-	m.Update(key("tab"))
-	if m.cur != 3 {
+	m.Update(key("7"))
+	if m.cur != scrSettings {
 		t.Fatalf("no está en AJUSTES: %d", m.cur)
 	}
 	return m

@@ -18,10 +18,10 @@ func wide(t *testing.T) *Model {
 
 func TestSettingsShowsLedgerViewer(t *testing.T) {
 	m := wide(t)
-	m.Update(key("4"))
+	m.Update(key("7"))
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
-	s := m.screens[3].view(m, in.w, in.h)
+	s := m.screens[scrSettings].view(m, in.w, in.h)
 	if !strings.Contains(s, "‹") || !strings.Contains(s, "run.ledger7(online)") {
 		t.Errorf("AJUSTES sin el visor de LEDGER-7:\n%s", s)
 	}
@@ -33,7 +33,7 @@ func TestResearchShowsItsArtifact(t *testing.T) {
 	m.Update(key("3"))
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
-	s := m.screens[2].view(m, in.w, in.h)
+	s := m.screens[scrResearch].view(m, in.w, in.h)
 	if !strings.Contains(s, "‹") || !strings.Contains(s, "run.grid_tech(nv0)") {
 		t.Errorf("I+D sin el artefacto:\n%s", s)
 	}
@@ -43,7 +43,7 @@ func TestResearchShowsItsArtifact(t *testing.T) {
 // Un clic sobre el visor de AJUSTES no cambia ninguna opción; uno en los datos sí.
 func TestSettingsClickOnViewerChangesNothing(t *testing.T) {
 	m := wide(t)
-	m.Update(key("4"))
+	m.Update(key("7"))
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
 	lw, vw := splitViewer(in.w)

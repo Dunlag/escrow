@@ -31,6 +31,7 @@ type ledger struct {
 	since int // fotograma en que empezó a escribirse la última línea
 	prev  snapshot
 	idle  int // segundos seguidos sin construir
+	seq   int // último evento del motor ya comentado
 }
 
 type snapshot struct {
@@ -63,6 +64,7 @@ func (m *Model) snap() snapshot {
 
 // observe compara con la foto anterior y comenta los cambios. Se llama cada segundo.
 func (m *Model) observe() {
+	m.readEvents()
 	cur, prev := m.snap(), m.led.prev
 	m.led.prev = cur
 	if prev.build != "" && cur.build == "" {
@@ -138,4 +140,16 @@ func (m *Model) viewLedger(w int) string {
 		}
 	}
 	return fg(th.Accent).Bold(true).Render("LEDGER-7 › ") + fg(th.Fg).Render(line)
+}
+
+// readEvents comenta los eventos nuevos del motor (flotas, astillero, colonias,
+// informes). Los marcadores son {item} (el detalle del evento) y {coords}.
+func (m *Model) readEvents() {
+	for _, ev := range m.U.Player(PlayerID).Events {
+		if ev.Seq <= m.led.seq {
+			continue
+		}
+		m.led.seq = ev.Seq
+		m.say(strings.ReplaceAll(m.pick(ev.Kind, ev.Detail), "{coords}", ev.Coords.String()))
+	}
 }
