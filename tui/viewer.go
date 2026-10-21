@@ -12,16 +12,16 @@ import (
 // Duración de la transición entre modelos (colapso del viejo + expansión del nuevo).
 const swapFrames = 16
 
-// viewer es un visor 3D de una pantalla. Guarda el último dibujo y solo redibuja
-// cada 2 fotogramas (15 fps): los modelos giran despacio y así cuesta la mitad.
-// ponytail: ~4-6 ms por dibujo en un visor de 74×38 (≈30 % de un núcleo a 15 fps);
-// si molesta, reutilizar la pasada 1 entre fotogramas o bajar a 10 fps.
+// viewer es un visor 3D de una pantalla. Redibuja una vez por tick (a gameFPS) y
+// guarda el dibujo para las demás llamadas a View de ese tick.
+// ponytail: ~4-6 ms por dibujo en un visor de 74×38; si el consumo molesta,
+// redibujar un tick sí y otro no o reutilizar la pasada 1 entre fotogramas.
 // Cuando cambia de modelo, el viejo se colapsa en una línea y el nuevo se despliega
 // (como el final del vídeo de referencia).
 type viewer struct {
-	key, scene string
-	frame      int
-	out        string
+	key, scene  string
+	frame, tick int
+	out         string
 
 	last, prev          []art.Cell // último dibujo; el del modelo anterior, para colapsarlo
 	curLabel, prevLabel string
@@ -31,7 +31,9 @@ type viewer struct {
 // view dibuja la escena s en un visor de w×h con la etiqueta label (tipo prompt).
 func (v *viewer) view(m *Model, s art.Scene, w, h int, label string) string {
 	key := fmt.Sprintf("%s|%s|%d|%d|%d|%t", s.Name, label, w, h, m.Cfg.Palette, m.Cfg.Calm)
-	fresh := m.frame-v.frame < 2 && m.frame >= v.frame
+	// Un dibujo por tick: View se llama también tras cada tecla, y entonces se
+	// reutiliza el del tick en curso.
+	fresh := v.tick == m.ticks && v.frame == m.frame
 	if v.out != "" && key == v.key && fresh && !v.swapping(m) {
 		return v.out
 	}
@@ -54,7 +56,7 @@ func (v *viewer) view(m *Model, s art.Scene, w, h int, label string) string {
 	}
 	pal := m.palette()
 	v.out = art.Viewer(art.Paint(shown, iw, ih, pal, m.Cfg.Calm), w, h, shownLabel, pal)
-	v.key, v.scene, v.frame = key, s.Name, m.frame
+	v.key, v.scene, v.frame, v.tick = key, s.Name, m.frame, m.ticks
 	v.curLabel = label
 	return v.out
 }
