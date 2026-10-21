@@ -12,6 +12,10 @@ type Scene struct {
 	Build   func(t float64) SDF // el modelo en el instante t (segundos de animación)
 	Radius  float64             // radio de una esfera centrada en el origen que lo contiene entero
 	Accents float64             // fracción de celdas iluminadas que parpadean en rojo (0..1)
+	// Fit son el semiancho y el semialto (en unidades del modelo) que deben caber en
+	// el visor. A cero, se usa Radius en los dos: un modelo cuadrado. Un modelo ancho
+	// (un logo) lo pone para llenar el visor a lo ancho.
+	Fit struct{ X, Y float64 }
 }
 
 // Cell es una celda dibujada. R == 0 significa vacía.
@@ -36,7 +40,7 @@ func Render(s Scene, t float64, w, h int) []Cell {
 		return cells
 	}
 	f := s.Build(t)
-	cam := newCamera(s.Radius, w, h)
+	cam := newCamera(s, w, h)
 
 	hit := make([]bool, w*h)
 	pts := make([]Vec3, w*h)
@@ -121,12 +125,18 @@ type camera struct {
 	sun         Vec3
 }
 
-func newCamera(r float64, w, h int) camera {
+func newCamera(s Scene, w, h int) camera {
+	r := s.Radius
+	fx, fy := s.Fit.X, s.Fit.Y
+	if fx == 0 && fy == 0 {
+		fx, fy = r, r
+	}
 	W, H := float64(w*subW), float64(h*subH)
 	return camera{
-		eye:  V(0, 0, -3.2*r),
-		r:    r,
-		unit: 2.3 * r / min(W, H), // diámetro + margen en la dimensión menor
+		eye: V(0, 0, -3.2*r),
+		r:   r,
+		// Lo que pide el encuadre más grande, con margen: con fx = fy = r es 2.3·r/min(W, H).
+		unit: 2.3 * max(fx/W, fy/H),
 		cx:   W / 2, cy: H / 2,
 		eps: 1e-3 * r,
 		sun: V(-0.6, 0.7, -0.8).Norm(), // luz desde arriba a la izquierda, por delante
