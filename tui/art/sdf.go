@@ -26,16 +26,16 @@ func RoundBox(b Vec3, r float64) SDF {
 // Torus en el plano XZ: radio mayor R, radio del tubo r.
 func Torus(R, r float64) SDF {
 	return func(p Vec3) float64 {
-		q := math.Hypot(p.X, p.Z) - R
-		return math.Hypot(q, p.Y) - r
+		q := hypot(p.X, p.Z) - R
+		return hypot(q, p.Y) - r
 	}
 }
 
 // Cylinder vertical (eje Y) de radio r y semialtura h.
 func Cylinder(r, h float64) SDF {
 	return func(p Vec3) float64 {
-		dx, dy := math.Hypot(p.X, p.Z)-r, math.Abs(p.Y)-h
-		return min(max(dx, dy), 0) + math.Hypot(max(dx, 0), max(dy, 0))
+		dx, dy := hypot(p.X, p.Z)-r, math.Abs(p.Y)-h
+		return min(max(dx, dy), 0) + hypot(max(dx, 0), max(dy, 0))
 	}
 }
 
@@ -132,3 +132,7 @@ func Noise3(p Vec3) float64 {
 		math.Sin(p.Y*2.1+math.Sin(p.X*1.3)) *
 		math.Sin(p.Z*1.9+math.Sin(p.Y*2.7)))
 }
+
+// hypot es √(a²+b²) sin las protecciones de desbordamiento de math.Hypot, que
+// aquí no hacen falta (coordenadas pequeñas) y lo hacen varias veces más lento.
+func hypot(a, b float64) float64 { return math.Sqrt(a*a + b*b) }
