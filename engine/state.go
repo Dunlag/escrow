@@ -7,7 +7,7 @@ import (
 
 // SaveVersion cambia cuando el formato del universo deja de ser compatible. Una
 // partida guardada con otra versión no se puede continuar.
-const SaveVersion = 3
+const SaveVersion = 4
 
 // Universe es el estado completo de una partida. Es serializable y determinista.
 type Universe struct {
@@ -23,6 +23,8 @@ type Universe struct {
 	Fleets      []*Fleet             `json:"fleets,omitempty"`
 	NextFleet   int                  `json:"next_fleet"`
 	NextEvent   int                  `json:"next_event"`
+	NextRaid    time.Time            `json:"next_raid"` // próxima incursión de drones de la ACU
+	Raids       int                  `json:"raids"`     // incursiones lanzadas (semilla de la siguiente)
 }
 
 // Player es una franquicia (del jugador o de una corporación rival).
@@ -46,6 +48,7 @@ type Planet struct {
 	Res       Resources      `json:"res"`
 	Buildings map[string]int `json:"buildings"`
 	Ships     map[string]int `json:"ships,omitempty"`
+	Defense   map[string]int `json:"defense,omitempty"`
 	Build     *Job           `json:"build,omitempty"` // construcción en curso
 	Yard      *Job           `json:"yard,omitempty"`  // astillero: naves en cola
 }
@@ -74,6 +77,7 @@ type Event struct {
 func NewUniverse(seed int64, speed float64, now time.Time) *Universe {
 	u := &Universe{Version: SaveVersion, Seed: seed, Speed: speed, Now: now, Debris: map[Coords]Resources{}}
 	u.generate()
+	u.NextRaid = now.Add(u.raidInterval(raidRNG(seed, ^uint64(0))))
 	return u
 }
 

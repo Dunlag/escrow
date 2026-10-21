@@ -21,7 +21,7 @@ func (u *Universe) Advance(now time.Time) {
 }
 
 // nextEvent devuelve el próximo evento y la función que lo ejecuta (nil si no hay).
-// Los empates se resuelven por orden fijo (planetas, jugadores, flotas, y dentro de
+// Los empates se resuelven por orden fijo (planetas, jugadores, flotas, incursión; y dentro de
 // cada uno por posición en su slice) para que el resultado sea determinista.
 func (u *Universe) nextEvent() (time.Time, func()) {
 	var best time.Time
@@ -56,6 +56,9 @@ func (u *Universe) nextEvent() (time.Time, func()) {
 		} else {
 			consider(f.Arrive, func() { u.arrive(f) })
 		}
+	}
+	if !u.NextRaid.IsZero() {
+		consider(u.NextRaid, u.raid)
 	}
 	return best, do
 }

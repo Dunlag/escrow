@@ -123,7 +123,8 @@ func (u *Universe) generate() {
 	for _, n := range npcs {
 		pl := &Player{ID: n.ID, Name: n.Name, Research: map[string]int{}}
 		if n.ID != "acu" {
-			pl.Research = map[string]int{"chem_drive": 4, "counterintel": 2, "grid_tech": 3}
+			pl.Research = map[string]int{"chem_drive": 4, "counterintel": 2, "grid_tech": 3,
+				"weapons_tech": 2, "shield_tech": 2, "armor_tech": 2}
 		}
 		u.Players = append(u.Players, pl)
 	}
@@ -167,18 +168,21 @@ func seedCorp(p *Planet, r *rand.Rand) {
 		"grid_plant": lv(8, 14), "factory": lv(2, 6), "shipyard": lv(2, 6), "lab": lv(1, 5),
 		"ferrite_store": lv(1, 3), "silicon_store": lv(1, 3), "plasma_tank": lv(0, 2),
 	}
-	p.Ships = map[string]int{"small_cargo": lv(0, 20), "large_cargo": lv(0, 5), "probe": lv(0, 10)}
+	p.Ships = map[string]int{"small_cargo": lv(0, 20), "large_cargo": lv(0, 5), "probe": lv(0, 10),
+		"light_fighter": lv(0, 30), "heavy_fighter": lv(0, 8), "cruiser": lv(0, 3)}
+	p.Defense = map[string]int{"laser_turret": lv(5, 40), "ion_cannon": lv(0, 8), "gauss_cannon": lv(0, 3)}
 	fillRes(p, r, 0.2, 0.7)
 }
 
 // seedACU equipa una colonia congelada: infraestructura vieja, almacenes llenos,
-// sin flota. Los botines del M4.
+// sin flota, con unas torretas viejas. Los botines del M4.
 func seedACU(p *Planet, r *rand.Rand) {
 	lv := func(lo, hi int) int { return lo + r.IntN(hi-lo+1) }
 	p.Buildings = map[string]int{
 		"ferrite_mine": lv(10, 18), "silicon_mine": lv(8, 16), "plasma_extractor": lv(4, 10),
 		"grid_plant": lv(10, 18), "ferrite_store": lv(3, 6), "silicon_store": lv(3, 6), "plasma_tank": lv(2, 5),
 	}
+	p.Defense = map[string]int{"laser_turret": lv(2, 15), "ion_cannon": lv(0, 3)}
 	fillRes(p, r, 0.6, 1.0)
 }
 
