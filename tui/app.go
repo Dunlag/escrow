@@ -5,6 +5,7 @@ package tui
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"time"
 
@@ -376,7 +377,8 @@ func sgr(st lipgloss.Style) (pre, post string) {
 	return s[:i], s[i+1:]
 }
 
-// viewTopBar: recursos, Red, velocidad y fecha.
+// viewTopBar: filial seleccionada, recursos, Red, velocidad y fecha. Si no cabe en
+// el ancho, se recorta primero la fecha y después el nombre de la filial.
 func (m *Model) viewTopBar() string {
 	th := m.th()
 	p := m.Planet()
@@ -396,8 +398,21 @@ func (m *Model) viewTopBar() string {
 		red = fg(th.Bad).Render("RED " + num(prod-cons))
 	}
 	sep := fg(th.Dim).Render(" │ ")
-	return strings.Join(parts, "  ") + sep + red + sep +
-		fg(th.Dim).Render(fmt.Sprintf("x%g", m.U.Speed)) + sep + fg(th.Dim).Render(loreDate(m.U.Now))
+
+	ident := fg(th.Accent2).Bold(true).Render("◎ " + p.Name + " " + p.Coords.String())
+	short := fg(th.Accent2).Bold(true).Render("◎ " + p.Coords.String())
+	if ps := m.U.PlanetsOf(PlayerID); len(ps) > 1 {
+		hint := " " + fg(th.Fg).Render(fmt.Sprintf("[%d/%d]", slices.Index(ps, p)+1, len(ps))) + " " + fg(th.Dim).Render("[ ]")
+		ident, short = ident+hint, short+hint
+	}
+	stats := strings.Join(parts, "  ") + sep + red + sep + fg(th.Dim).Render(fmt.Sprintf("x%g", m.U.Speed))
+	date := fg(th.Dim).Render(loreDate(m.U.Now))
+	for _, bar := range []string{ident + sep + stats + sep + date, ident + sep + stats, short + sep + stats, stats} {
+		if lipgloss.Width(bar) <= m.w-2 {
+			return bar
+		}
+	}
+	return stats
 }
 
 // cyclePlanet cambia a la filial anterior (-1) o siguiente (+1), con vuelta.

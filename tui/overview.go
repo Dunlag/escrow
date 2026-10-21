@@ -32,7 +32,16 @@ func (s *overviewScreen) view(m *Model, w, h int) string {
 	if pl := m.U.Player(PlayerID); pl != nil {
 		franchise = pl.Name
 	}
-	b = append(b, fg(th.Accent).Bold(true).Render(p.Name)+fg(th.Dim).Render("  franquicia "+franchise), "")
+	used := 0
+	for _, n := range p.Buildings {
+		used += n
+	}
+	campos := fmt.Sprintf("%d/%d", used, p.Fields)
+	if p.Fields == 0 {
+		campos = fmt.Sprintf("%d (sin límite)", used)
+	}
+	b = append(b, fg(th.Accent).Bold(true).Render(p.Name)+fg(th.Dim).Render("  franquicia "+franchise),
+		fg(th.Dim).Render(fmt.Sprintf("%s · campos %s · temperatura %d °C", p.Coords, campos, p.Temp)), "")
 
 	b = append(b, fg(th.Accent2).Bold(true).Render("RECURSOS"))
 	for i, name := range resNames {
