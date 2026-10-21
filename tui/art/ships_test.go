@@ -2,11 +2,16 @@ package art
 
 import "testing"
 
-// shipScenes son las cinco naves y la desconocida. Las naves no tienen niveles ni
-// obra en curso: cada una se comprueba en t=0 y t=5 (checkScenes).
+// shipScenes son las naves de flota, las de guerra, el dron y la desconocida. Las
+// naves no tienen niveles ni obra en curso: cada una se comprueba en t=0 y t=5
+// (checkScenes).
 func shipScenes() []Scene {
-	list := make([]Scene, 0, 6)
-	for _, id := range []string{"small_cargo", "large_cargo", "colony_ship", "recycler", "probe"} {
+	ids := []string{
+		"small_cargo", "large_cargo", "colony_ship", "recycler", "probe",
+		"light_fighter", "heavy_fighter", "cruiser", "battleship", "acu_drone",
+	}
+	list := make([]Scene, 0, len(ids)+1)
+	for _, id := range ids {
 		list = append(list, Ship(id))
 	}
 	return append(list, Ship("nope"))
