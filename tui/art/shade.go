@@ -12,7 +12,13 @@ import (
 // luz, una rampa de glifos de una celda, de menos a más denso.
 const darkCut = 0.34
 
-var ramp = []rune("+×*✱○◎●")
+// ramp va de menos a más luz. Arriba hay glifos huecos (○ ◎ @) y no bloques
+// macizos: con luz uniforme, una cara plana se vería como una mancha.
+var ramp = []rune("∙+×*✱@○◎")
+
+// grain es cuánto varía la luz de cada celda (fijo por posición) para que las
+// caras planas mezclen glifos vecinos, como en el vídeo de referencia (@ ✱ ⬡).
+const grain = 0.38
 
 // orden de encendido de los 8 puntos braille (tramado ordenado: se reparten en
 // vez de llenarse por filas).
@@ -30,7 +36,8 @@ func shade(lum float64, x, y, frame int, accents float64) Cell {
 		return Cell{R: rune(0x2800 + mask), Lum: lum}
 	}
 	k := (lum - darkCut) / (1 - darkCut)
-	c := Cell{R: ramp[min(int(k*float64(len(ramp))), len(ramp)-1)], Lum: lum}
+	k += (float64(hash3(x, y, 7)%1000)/1000 - 0.5) * grain // textura fija por celda
+	c := Cell{R: ramp[min(max(int(k*float64(len(ramp))), 0), len(ramp)-1)], Lum: lum}
 	c.Accent = accents > 0 && float64(hash3(x, y, frame)%1000) < accents*1000
 	return c
 }
