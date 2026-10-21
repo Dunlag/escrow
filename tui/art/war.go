@@ -108,6 +108,14 @@ func Battle(att, def int) Scene {
 		Accents: 0.03,
 		Build: func(t float64) SDF {
 			na, nd := clampShips(att), clampShips(def)
+			// Un solo bando (el otro ya cayó): centrado y más grande, que es lo que queda.
+			if na == 0 || nd == 0 {
+				f := fleet(max(na, nd))
+				if na == 0 {
+					f = RotateY(f, math.Pi)
+				}
+				return RotateX(RotateY(Scale(f, 1.7), 0.3*math.Sin(t*0.35)), 0.35)
+			}
 			var parts []SDF
 			if na > 0 {
 				parts = append(parts, Translate(fleet(na), V(-battleGap, 0, 0)))
@@ -134,9 +142,9 @@ const maxShips = 6
 const battleGap = 0.36
 
 // shipL es la longitud de una nave en cuña; su proa mira a +X.
-const shipL = 0.2
+const shipL = 0.22
 
-var shipWedge = wedge(shipL, 0.075, 0.06)
+var shipWedge = wedge(shipL, 0.085, 0.07)
 
 func clampShips(n int) int { return min(max(n, 0), maxShips) }
 
@@ -156,7 +164,7 @@ func wedge(l, w, h float64) SDF {
 // las naves de su fila y de las dos vecinas, a ambos lados: una unión de las n
 // costaba el doble por píxel.
 func fleet(n int) SDF {
-	const dx, dz = 0.13, 0.16
+	const dx, dz = 0.14, 0.18
 	return Bounded(func(p Vec3) float64 {
 		d := math.Inf(1)
 		// Filas cercanas, pero siempre de las que existen: fuera de la formación
