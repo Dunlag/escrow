@@ -159,9 +159,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, m.updateGame(msg)
 }
 
+// keyCapturer es una pantalla que, mientras escribe en un campo (cantidades,
+// coordenadas…), quiere todas las teclas, también los atajos globales (1-7, [ ],
+// tab, q). Debe soltar el foco con Esc o Enter. ctrl+c siempre sale.
+type keyCapturer interface{ capturing() bool }
+
 func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
+		if kc, ok := m.screens[m.cur].(keyCapturer); ok && kc.capturing() {
+			return m.screens[m.cur].update(m, msg)
+		}
 		switch k := msg.String(); k {
 		case "q":
 			// Si el guardado falla no salimos: el aviso se perdería con la ventana.

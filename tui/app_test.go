@@ -196,3 +196,29 @@ func TestEngineEventsReachLedger(t *testing.T) {
 		t.Fatalf("LEDGER-7 no comentó el informe: %q", m.led.lines)
 	}
 }
+
+// capturer es una pantalla de prueba que pide todas las teclas.
+type capturer struct {
+	overviewScreen
+	got []string
+}
+
+func (*capturer) capturing() bool { return true }
+func (c *capturer) update(m *Model, msg tea.Msg) tea.Cmd {
+	c.got = append(c.got, msg.(tea.KeyPressMsg).String())
+	return nil
+}
+
+func TestKeyCapturerGetsGlobalKeys(t *testing.T) {
+	m, _ := game(t)
+	c := &capturer{}
+	m.screens[m.cur] = c
+	for _, k := range []string{"3", "q", "]"} {
+		if _, cmd := m.Update(key(k)); cmd != nil {
+			t.Fatalf("%q se trató como atajo global", k)
+		}
+	}
+	if m.cur != scrOverview || len(c.got) != 3 {
+		t.Fatalf("la pantalla no recibió las teclas: cur=%d got=%v", m.cur, c.got)
+	}
+}
