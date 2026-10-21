@@ -57,7 +57,6 @@ type fleetScreen struct {
 	sec    int  // secYard, secSend o secFlight
 	ready  bool // formulario inicializado
 	typing bool // el siguiente dígito amplía el valor en vez de reemplazarlo
-	grab   bool // el foco está en un campo numérico (ver capturing)
 	free   bool // Esc o Enter soltaron el foco numérico hasta el siguiente movimiento
 	yard   yardForm
 	send   sendForm
@@ -102,13 +101,15 @@ func (s *fleetScreen) update(m *Model, msg tea.Msg) tea.Cmd {
 	case clickMsg:
 		s.click(m, msg)
 	}
-	s.grab = s.focusNumeric(m)
 	return nil
 }
 
 // capturing: con el foco en un número, FLOTA quiere todas las teclas (1-7, [ ], tab, q).
 // Esc o Enter lo sueltan (ver keyCapturer en app.go).
-func (s *fleetScreen) capturing() bool { return s.grab }
+func (s *fleetScreen) capturing(m *Model) bool {
+	s.sync(m) // puede que aún no se haya dibujado tras abrirse con un borrador
+	return s.focusNumeric(m)
+}
 
 // focusNumeric dice si el foco está en algo que recibe dígitos: la cantidad del
 // astillero o un campo numérico de ENVIAR.
@@ -131,7 +132,6 @@ func (s *fleetScreen) view(m *Model, w, h int) string {
 		return ""
 	}
 	s.sync(m)
-	s.grab = s.focusNumeric(m)
 	lw, vw, sc, label := s.split(m, w)
 	lines := append([]string{s.tabs(m)}, s.body(m, lw, h-1)...)
 	view := strings.Join(fit(lines, lw, h), "\n")

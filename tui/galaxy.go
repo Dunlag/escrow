@@ -36,7 +36,7 @@ func (*galaxyScreen) title() string { return "GALAXIA" }
 
 // capturing dice si el campo de salto tiene el teclado: las teclas de pantalla
 // (1-7, tab, q…) se escriben en él en vez de cambiar de pantalla.
-func (s *galaxyScreen) capturing() bool { return s.jumping }
+func (s *galaxyScreen) capturing(*Model) bool { return s.jumping }
 
 // sync arranca en la filial seleccionada la primera vez.
 func (s *galaxyScreen) sync(m *Model) {

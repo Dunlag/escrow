@@ -101,7 +101,7 @@ func TestGalaxyRowMovesAndClamps(t *testing.T) {
 func TestGalaxySlashJumpsToSystem(t *testing.T) {
 	m, s := openGalaxy(t)
 	m.Update(key("/"))
-	if !s.capturing() {
+	if !s.capturing(m) {
 		t.Fatal("/ no abre el campo G:S")
 	}
 	for _, k := range []string{"2", ":", "3", "0"} {
@@ -111,7 +111,7 @@ func TestGalaxySlashJumpsToSystem(t *testing.T) {
 		t.Fatalf("escribir en el campo cambió de pantalla: %d", m.cur)
 	}
 	m.Update(key("enter"))
-	if s.g != 2 || s.s != 30 || s.capturing() {
+	if s.g != 2 || s.s != 30 || s.capturing(m) {
 		t.Fatalf("/2:30 + Enter: galaxia %d, sistema %d", s.g, s.s)
 	}
 }
@@ -122,7 +122,7 @@ func TestGalaxySlashEscCancels(t *testing.T) {
 	m.Update(key("/"))
 	m.Update(key("9"))
 	m.Update(galaxyKey(tea.KeyEscape))
-	if s.capturing() || s.coords() != before {
+	if s.capturing(m) || s.coords() != before {
 		t.Fatal("Esc no cancela el salto")
 	}
 }

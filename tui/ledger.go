@@ -150,6 +150,10 @@ func (m *Model) readEvents() {
 			continue
 		}
 		m.led.seq = ev.Seq
-		m.say(strings.ReplaceAll(m.pick(ev.Kind, ev.Detail), "{coords}", ev.Coords.String()))
+		detail := ev.Detail
+		if name, ok := missionNames[detail]; ok && ev.Kind == engine.EvReturned {
+			detail = name // "spy" → "Due diligence"
+		}
+		m.say(strings.ReplaceAll(m.pick(ev.Kind, detail), "{coords}", ev.Coords.String()))
 	}
 }

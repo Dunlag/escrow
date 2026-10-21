@@ -142,7 +142,7 @@ func TestCapturingKeepsDigitsInFleet(t *testing.T) {
 	m.Update(key("5"))
 	m.View()
 	sc := m.screens[scrFleet].(*fleetScreen)
-	if !sc.capturing() {
+	if !sc.capturing(m) {
 		t.Fatal("el astillero no captura los dígitos")
 	}
 	m.Update(key("3"))
@@ -151,7 +151,7 @@ func TestCapturingKeepsDigitsInFleet(t *testing.T) {
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	m.View()
-	if sc.capturing() {
+	if sc.capturing(m) {
 		t.Fatal("esc no suelta el foco")
 	}
 	m.Update(key("2"))
@@ -234,5 +234,18 @@ func TestMissionCycleWraps(t *testing.T) {
 	}
 	if got := cycleMission(valid, engine.MissionRecycle, 1); got != engine.MissionColonize {
 		t.Errorf("hacia delante desde la última: %q", got)
+	}
+}
+
+// Bubble Tea v2 no llama a View tras cada Update: el primer dígito tras abrir FLOTA
+// desde GALAXIA (sin dibujar entre medias) debe ir al formulario, no al menú.
+func TestFirstDigitAfterOpenFleetIsCaptured(t *testing.T) {
+	m, _ := game(t)
+	m.Planet().Ships = map[string]int{"probe": 5}
+	m.cur = scrGalaxy
+	m.openFleet(engine.Coords{G: 1, S: 1, P: 1}, engine.MissionSpy)
+	m.Update(key("3")) // sin m.View() antes
+	if m.cur != scrFleet {
+		t.Fatalf("el dígito cambió de pantalla: cur=%d", m.cur)
 	}
 }
