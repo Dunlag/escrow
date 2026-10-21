@@ -37,7 +37,11 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	m := tui.New(tui.Options{Universe: u, SavePath: path, Speed: *speed, Config: tui.Config{Calm: *calm}})
+	cfg := tui.LoadConfig(path)
+	if *calm {
+		cfg.Calm = true
+	}
+	m := tui.New(tui.Options{Universe: u, SavePath: path, Speed: *speed, Config: cfg})
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "escrow:", err)
 		os.Exit(1)
