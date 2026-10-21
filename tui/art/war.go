@@ -134,9 +134,9 @@ const maxShips = 6
 const battleGap = 0.36
 
 // shipL es la longitud de una nave en cuña; su proa mira a +X.
-const shipL = 0.3
+const shipL = 0.2
 
-var shipWedge = wedge(shipL, 0.13, 0.12)
+var shipWedge = wedge(shipL, 0.075, 0.06)
 
 func clampShips(n int) int { return min(max(n, 0), maxShips) }
 
@@ -152,23 +152,34 @@ func wedge(l, w, h float64) SDF {
 }
 
 // fleet es una formación en V de n naves con la proa en +X: la nave 0 delante y
-// el resto en filas detrás, a los dos lados.
+// el resto en filas detrás, alternando lados (impares a +Z). Cada punto solo mira
+// las naves de su fila y de las dos vecinas, a ambos lados: una unión de las n
+// costaba el doble por píxel.
 func fleet(n int) SDF {
-	ships := make([]SDF, 0, n)
-	for k := range n {
-		pos := V(0, 0, 0)
-		if k > 0 {
-			layer := float64((k + 1) / 2)
-			side := 1.0
-			if k%2 == 0 {
-				side = -1
+	const dx, dz = 0.13, 0.16
+	return Bounded(func(p Vec3) float64 {
+		d := math.Inf(1)
+		// Filas cercanas, pero siempre de las que existen: fuera de la formación
+		// cuentan las últimas (si no, la distancia sería infinita y el rayo se perdería).
+		last := n / 2
+		row := min(int(math.Round(math.Abs(p.Z)/dz)), last)
+		for l := max(row-1, 0); l <= min(row+1, last); l++ {
+			for _, side := range [2]float64{1, -1} {
+				k := 0
+				if l > 0 {
+					k = 2 * l
+					if side > 0 {
+						k--
+					}
+				}
+				if k >= n || (l == 0 && side < 0) {
+					continue
+				}
+				d = min(d, shipWedge(p.Sub(V(-dx*float64(l), 0, side*dz*float64(l)))))
 			}
-			pos = V(-0.09*layer, 0, side*0.15*layer)
 		}
-		ships = append(ships, Translate(Bounded(shipWedge, 0.28), pos))
-	}
-	// Todo el bando va en un Bounded: lejos de la formación, el rayo no evalúa las naves.
-	return Bounded(Union(ships...), 0.8)
+		return d
+	}, 0.8)
 }
 
 // traces son un disparo de cada bando que cruza el espacio entre ellos, con medio
