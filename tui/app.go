@@ -69,6 +69,7 @@ type Model struct {
 	boot        bootState
 	lastAdvance time.Time
 	lastSave    time.Time
+	quitAnyway  bool // el guardado al salir falló y ya se avisó
 }
 
 // New crea la interfaz. Si hay universo arranca igualmente por la secuencia de
@@ -116,7 +117,13 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		switch k := msg.String(); k {
 		case "q":
-			m.save()
+			// Si el guardado falla no salimos: el aviso se perdería con la ventana.
+			// Una segunda q sale igualmente (y ctrl+c siempre sale).
+			if err := m.save(); err != nil && !m.quitAnyway {
+				m.quitAnyway = true
+				m.say("No he podido archivar la partida. Pulse q otra vez para salir sin guardar.")
+				return nil
+			}
 			return tea.Quit
 		case "1", "2", "3", "4":
 			m.cur = int(k[0] - '1')
@@ -189,14 +196,18 @@ func (m *Model) apply(kind, item string) error {
 	return nil
 }
 
-func (m *Model) save() {
+// save guarda la partida. El error ya se comunica en el ticker; se devuelve para
+// que quien llama no confirme un guardado que no ha ocurrido.
+func (m *Model) save() error {
 	if m.U == nil || m.opts.SavePath == "" {
-		return
-	}
-	if err := save.Save(m.opts.SavePath, m.U); err != nil {
-		m.say("ERROR al guardar la partida: " + err.Error())
+		return nil
 	}
 	m.lastSave = m.now()
+	if err := save.Save(m.opts.SavePath, m.U); err != nil {
+		m.say("ERROR al guardar la partida: " + err.Error())
+		return err
+	}
+	return nil
 }
 
 // th es la paleta activa.
