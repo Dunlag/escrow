@@ -198,7 +198,7 @@ func TestMissionsFollowTarget(t *testing.T) {
 	}{
 		{"posición vacía", nil, []string{engine.MissionColonize, engine.MissionRecycle}},
 		{"filial propia", own, []string{engine.MissionTransport, engine.MissionDeploy, engine.MissionRecycle}},
-		{"filial rival", other, []string{engine.MissionSpy, engine.MissionRecycle}},
+		{"filial rival", other, []string{engine.MissionSpy, engine.MissionAttack, engine.MissionRecycle}},
 	}
 	for _, c := range cases {
 		if got := missionsFor(c.t); strings.Join(got, ",") != strings.Join(c.want, ",") {

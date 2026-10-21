@@ -46,6 +46,7 @@ var missionNames = map[string]string{
 	engine.MissionColonize:  "Colonización",
 	engine.MissionRecycle:   "Reestructuración",
 	engine.MissionSpy:       "Due diligence",
+	engine.MissionAttack:    "Adquisición hostil",
 }
 
 // fleetEvents son los eventos de flota que van al historial de ENVIAR y EN VUELO.
@@ -691,7 +692,7 @@ func missionsFor(t *engine.Planet) []string {
 	case t == nil:
 		return []string{engine.MissionColonize, engine.MissionRecycle}
 	}
-	return []string{engine.MissionSpy, engine.MissionRecycle}
+	return []string{engine.MissionSpy, engine.MissionAttack, engine.MissionRecycle}
 }
 
 // pick devuelve want si es válida, o la primera válida.
