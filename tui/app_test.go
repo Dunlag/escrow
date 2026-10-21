@@ -136,3 +136,19 @@ func TestQuitSavesAndResumes(t *testing.T) {
 		t.Fatal("la obra en curso no se guardó")
 	}
 }
+
+// A gameFPS, un segundo de ticks son 30 fotogramas (la unidad de tiempo de las
+// animaciones) y artSpeed segundos de arte 3D, aunque 30/25 no sea entero.
+func TestGameClockIsRealTime(t *testing.T) {
+	m, clock := game(t)
+	f0, a0 := m.frame, m.animT
+	for range gameFPS {
+		m.Update(tickMsg(*clock))
+	}
+	if got := m.frame - f0; got != 30 {
+		t.Errorf("1 s de ticks avanzó %d fotogramas, quiero 30", got)
+	}
+	if got := m.animT - a0; got < artSpeed-1e-9 || got > artSpeed+1e-9 {
+		t.Errorf("1 s de ticks avanzó %.3f s de arte, quiero %v", got, artSpeed)
+	}
+}

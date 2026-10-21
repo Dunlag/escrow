@@ -55,14 +55,16 @@ type tickMsg time.Time
 
 // Model es el estado de la interfaz.
 type Model struct {
-	U     *engine.Universe
-	opts  Options
-	Cfg   Config
-	now   func() time.Time // inyectable en tests
-	w, h  int
-	frame int
-	animT float64 // segundos de animación del arte 3D (ver tick)
-	phase int
+	U         *engine.Universe
+	opts      Options
+	Cfg       Config
+	now       func() time.Time // inyectable en tests
+	w, h      int
+	frame     int
+	animT     float64 // segundos de animación del arte 3D (ver tick)
+	frameFrac float64 // fracción de fotograma (1/30 s) pendiente de sumar a frame
+	ticks     int     // ticks de reloj: el visor 3D redibuja una vez por tick
+	phase     int
 
 	screens []screen
 	cur     int
@@ -88,8 +90,13 @@ func (m *Model) Init() tea.Cmd { return m.nextTick() }
 // artSpeed multiplica la velocidad de todas las animaciones 3D (giros, pulsos).
 const artSpeed = 2.0
 
-// fps es la cadencia de redibujo: 30 en el arranque (animaciones rápidas), 15 en
-// la partida (el arte 3D va a 15 y redibujar el HUD cuesta) y 10 en modo calma.
+// gameFPS es la cadencia de la partida (HUD y arte 3D se dibujan en cada tick).
+// ponytail: a 25 fps el juego ronda el 50-60 % de un núcleo; si hay que bajarlo,
+// esta constante o redibujar el arte un tick sí y otro no (ver viewer).
+const gameFPS = 25
+
+// fps es la cadencia de redibujo: 30 en el arranque (animaciones rápidas),
+// gameFPS en la partida y 10 en modo calma.
 func (m *Model) fps() int {
 	switch {
 	case m.Cfg.Calm:
@@ -97,7 +104,7 @@ func (m *Model) fps() int {
 	case m.phase == phaseBoot:
 		return 30
 	}
-	return 15
+	return gameFPS
 }
 
 func (m *Model) nextTick() tea.Cmd {
@@ -164,15 +171,19 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 
 // tick avanza animaciones (cada fotograma), el universo (cada segundo) y el autoguardado.
 func (m *Model) tick(t time.Time) {
-	// m.frame cuenta en unidades de 1/30 s sea cual sea la cadencia: a 15 fps cada
-	// tick suma 2. Así todo lo que se mide en fotogramas (máquina de escribir,
-	// transiciones, arranque) va a la misma velocidad real.
-	step := 30 / m.fps()
-	m.frame += step
+	m.ticks++
+	// m.frame cuenta en unidades de 1/30 s sea cual sea la cadencia: a 25 fps cada
+	// tick vale 1,2 fotogramas, y la fracción se acumula para no perderla. Así todo
+	// lo que se mide en fotogramas (máquina de escribir, transiciones, arranque) va
+	// a la misma velocidad real.
+	m.frameFrac += 30 / float64(m.fps())
+	n := int(m.frameFrac + 1e-9) // 1,2+1,2+… en coma flotante da 0,9999…: que no se pierda el fotograma
+	m.frameFrac -= float64(n)
+	m.frame += n
 	// Reloj del arte 3D: corre artSpeed veces más rápido que el real (los modelos
 	// están ajustados para un giro tranquilo; el usuario los quiere más vivos).
 	// En modo calma, a un tercio.
-	dt := float64(step) / 30 * artSpeed
+	dt := 1 / float64(m.fps()) * artSpeed
 	if m.Cfg.Calm {
 		dt /= 3
 	}
