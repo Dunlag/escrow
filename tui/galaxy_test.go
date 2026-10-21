@@ -285,3 +285,20 @@ func TestGalaxyFitsAnySize(t *testing.T) {
 		fits(t, s.view(m, w, h), w, h)
 	}
 }
+
+func TestGalaxyAttackOpensFleetWithAttack(t *testing.T) {
+	m, s := openGalaxy(t)
+	s.goTo(foreignPlanet(t, m).Coords)
+	m.Update(key("a"))
+	if m.cur != scrFleet || m.draft == nil || m.draft.Mission != engine.MissionAttack {
+		t.Fatalf("[a] sobre una filial rival: pantalla %d, borrador %+v", m.cur, m.draft)
+	}
+}
+
+func TestGalaxyActionBarShowsAttackAtEightyColumns(t *testing.T) {
+	m, s := openGalaxy(t)
+	s.goTo(foreignPlanet(t, m).Coords)
+	if v := s.compose(m, 64, 24); !strings.Contains(strings.Join(v.lines, "\n"), "[a] atacar") {
+		t.Fatalf("la barra de 64 columnas no muestra [a] atacar:\n%s", strings.Join(v.lines, "\n"))
+	}
+}
