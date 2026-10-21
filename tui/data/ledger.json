@@ -1,0 +1,58 @@
+{
+ "build_done": [
+  "{item}: obra entregada. Coste imputado; responsabilidades, no.",
+  "{item} operativo. Aumento de producción confirmado. Bajas laborales, dentro de lo previsto.",
+  "Proyecto {item} completado a tiempo. Le sugiero no acostumbrarse.",
+  "{item} terminado. He cancelado la ceremonia de inauguración: no era deducible.",
+  "Construcción de {item} finalizada. El contratista ya ha sido desvinculado."
+ ],
+ "research_done": [
+  "{item}: investigación cerrada. Patente registrada a su nombre, por ahora.",
+  "Investigación {item} terminada. El equipo pide un aumento; lo he denegado.",
+  "{item} completada. Nuevas capacidades disponibles, nuevos riesgos no cubiertos.",
+  "Avance registrado en {item}. La competencia lo copiará en un trimestre.",
+  "{item}: conocimiento adquirido. Su valor de reventa es excelente."
+ ],
+ "funds": [
+  "Fondos insuficientes. Recomiendo producir antes de gastar.",
+  "Compra rechazada. El optimismo no figura como activo en el balance.",
+  "Sin recursos. He anotado el intento en su expediente.",
+  "Transacción cancelada. Ni siquiera la Autoridad Colonial gastaba lo que no tenía. Al final.",
+  "Saldo insuficiente. Le sugiero vender algo. O a alguien."
+ ],
+ "busy": [
+  "La cola está ocupada. La impaciencia no cotiza.",
+  "Tarea en proceso. Una cosa detrás de otra; así se construyó la galaxia.",
+  "No se puede encolar. Los obreros solo tienen dos manos. Por contrato.",
+  "Sistema en uso. Su petición ha sido archivada en la papelera.",
+  "Cola llena. Contratar otro equipo requiere una Fábrica, no entusiasmo."
+ ],
+ "grid_negative": [
+  "La Red no da abasto. Las minas trabajan a media jornada sin reducción de sueldo.",
+  "Déficit en la Red. Producción reducida. Sugiero un Nodo antes que otra mina.",
+  "Energía insuficiente. Las luces de los dormitorios se han apagado primero.",
+  "Red sobrecargada. He priorizado las minas sobre el soporte vital. Es broma. Casi.",
+  "Consumo por encima de generación. Esto se llama quiebra energética."
+ ],
+ "storage_full": [
+  "Almacén de {item} lleno. Cada hora perdida figura como pérdida.",
+  "Capacidad de {item} alcanzada. Estamos tirando dinero al vacío, literalmente.",
+  "{item}: almacén saturado. Amplíelo o gástelo; acumular no es una estrategia.",
+  "No cabe más {item}. La producción continúa hacia ninguna parte.",
+  "Almacenamiento de {item} al límite. El auditor ya ha tomado nota."
+ ],
+ "idle": [
+  "Capacidad ociosa detectada. La junta lo considera un gasto.",
+  "No hay obras en curso. Los obreros cobran igual; le recomiendo darles algo que hacer.",
+  "Sistema inactivo. En ESCROW, lo que no crece se liquida.",
+  "Sin proyectos en desarrollo. Las corporaciones rivales no descansan.",
+  "Inactividad registrada. He empezado a redactar su carta de despido. Por si acaso."
+ ],
+ "welcome_back": [
+  "Ha estado {hours} h fuera. La producción no se tomó vacaciones.",
+  "Bienvenido tras {hours} h. Operaciones sin interrupción. Su ausencia no se notó.",
+  "Regreso registrado tras {hours} h. He seguido facturando en su nombre.",
+  "{hours} h de ausencia. Las minas no preguntaron por usted.",
+  "Vuelve tras {hours} h. Todo sigue en marcha. Le esperaba con impaciencia calculada."
+ ]
+}
