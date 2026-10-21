@@ -14,13 +14,16 @@ var pal = Palette{
 	Hi: lipgloss.Color("#00e5ff"), Accent: lipgloss.Color("#ff3355"),
 }
 
-// scenes son todas las escenas a comprobar. Cada worker añade aquí las suyas.
-func scenes() []Scene {
-	return []Scene{
-		Planet(PlanetState{}),
-		Planet(PlanetState{Mines: 12, Factory: 6, Grid: 8}),
-	}
+// planetScenes son las variantes del planeta a comprobar. Cada familia de escenas
+// tiene su lista y su archivo de test, que llama a checkScenes y benchScenes.
+func planetScenes() []Scene {
+	big := Planet(PlanetState{Mines: 12, Factory: 6, Grid: 8})
+	big.Name = "planet-max"
+	return []Scene{Planet(PlanetState{}), big}
 }
+
+func TestPlanet(t *testing.T)      { checkScenes(t, planetScenes()) }
+func BenchmarkPlanet(b *testing.B) { benchScenes(b, planetScenes()) }
 
 // plain dibuja las celdas sin color (para depurar y para medir anchuras).
 func plain(cells []Cell, w, h int) string {
@@ -38,9 +41,18 @@ func plain(cells []Cell, w, h int) string {
 	return b.String()
 }
 
-func TestScenesVisibleAndDeterministic(t *testing.T) {
-	const w, h = 40, 20
-	for _, s := range scenes() {
+// checkScenes comprueba que cada escena es determinista y se ve (ocupa entre el
+// 5 % y el 90 % del visor) en t=0 y t=5, a tamaño pequeño y real.
+func checkScenes(t *testing.T, list []Scene) {
+	t.Helper()
+	for _, sz := range [][2]int{{40, 20}, {benchW, benchH}} {
+		checkScenesAt(t, list, sz[0], sz[1])
+	}
+}
+
+func checkScenesAt(t *testing.T, list []Scene, w, h int) {
+	t.Helper()
+	for _, s := range list {
 		for _, at := range []float64{0, 5} {
 			a, b := Render(s, at, w, h), Render(s, at, w, h)
 			if !reflect.DeepEqual(a, b) {
@@ -52,7 +64,7 @@ func TestScenesVisibleAndDeterministic(t *testing.T) {
 					n++
 				}
 			}
-			if frac := float64(n) / (w * h); frac < 0.05 || frac > 0.9 {
+			if frac := float64(n) / float64(w*h); frac < 0.05 || frac > 0.9 {
 				t.Errorf("%s t=%v: ocupa el %.0f%% del visor\n%s", s.Name, at, frac*100, plain(a, w, h))
 			}
 		}
@@ -98,18 +110,22 @@ func TestCollapseEndsInPromptLine(t *testing.T) {
 	}
 }
 
-// TestDump escribe las escenas en texto plano: ART_DUMP=1 go test -run Dump -v ./tui/art
-func TestDump(t *testing.T) {
+// dumpScenes escribe las escenas en texto plano a tamaño real si ART_DUMP está
+// definido: ART_DUMP=1 go test -run TestDump<Familia> -v ./tui/art
+func dumpScenes(t *testing.T, list []Scene) {
 	if os.Getenv("ART_DUMP") == "" {
 		t.Skip("ART_DUMP=1 para ver las escenas")
 	}
-	for _, s := range scenes() {
-		t.Logf("%s\n%s", s.Name, plain(Render(s, 2, 56, 26), 56, 26))
+	for _, s := range list {
+		t.Logf("%s\n%s", s.Name, plain(Render(s, 2, benchW, benchH), benchW, benchH))
 	}
 }
 
-func BenchmarkScene(b *testing.B) {
-	for _, s := range scenes() {
+func TestDumpPlanet(t *testing.T) { dumpScenes(t, planetScenes()) }
+
+// benchScenes mide cada escena a tamaño real. Presupuesto: ≤ 6 ms por dibujo.
+func benchScenes(b *testing.B, list []Scene) {
+	for _, s := range list {
 		b.Run(s.Name, func(b *testing.B) {
 			for i := 0; b.Loop(); i++ {
 				Render(s, float64(i)/30, benchW, benchH)
