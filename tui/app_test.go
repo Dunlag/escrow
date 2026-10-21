@@ -203,7 +203,7 @@ type capturer struct {
 	got []string
 }
 
-func (*capturer) capturing() bool { return true }
+func (*capturer) capturing(*Model) bool { return true }
 func (c *capturer) update(m *Model, msg tea.Msg) tea.Cmd {
 	c.got = append(c.got, msg.(tea.KeyPressMsg).String())
 	return nil

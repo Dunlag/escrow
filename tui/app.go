@@ -163,12 +163,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // keyCapturer es una pantalla que, mientras escribe en un campo (cantidades,
 // coordenadas…), quiere todas las teclas, también los atajos globales (1-7, [ ],
 // tab, q). Debe soltar el foco con Esc o Enter. ctrl+c siempre sale.
-type keyCapturer interface{ capturing() bool }
+//
+// Se pregunta en cada tecla y la pantalla debe responder con su estado actual, no
+// con algo calculado en view: Bubble Tea v2 no llama a View tras cada Update (dibuja
+// a su ritmo), así que lo calculado en view puede ir un paso por detrás.
+type keyCapturer interface{ capturing(m *Model) bool }
 
 func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		if kc, ok := m.screens[m.cur].(keyCapturer); ok && kc.capturing() {
+		if kc, ok := m.screens[m.cur].(keyCapturer); ok && kc.capturing(m) {
 			return m.screens[m.cur].update(m, msg)
 		}
 		switch k := msg.String(); k {
