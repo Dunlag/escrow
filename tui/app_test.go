@@ -21,7 +21,8 @@ func game(t *testing.T) (*Model, *time.Time) {
 	m := New(Options{SavePath: filepath.Join(t.TempDir(), "p.json.gz"), Speed: 1})
 	m.now = func() time.Time { return clock }
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	m.Update(key("enter")) // boot → partida nueva
+	m.Update(key("enter")) // salta la animación del arranque
+	m.Update(key("enter")) // sin partida guardada, la opción marcada es Nueva partida
 	if m.phase != phaseGame {
 		t.Fatal("no salió del arranque")
 	}
