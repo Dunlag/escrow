@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/Dunlag/escrow/save"
+	"github.com/Dunlag/escrow/tui/art"
+	"github.com/Dunlag/escrow/tui/fx"
 )
 
 // Opciones navegables de AJUSTES. optRow es la fila del panel de la primera.
@@ -20,8 +23,12 @@ const (
 	optRow = 2
 )
 
-// settingsScreen es AJUSTES: preferencias del cliente (Config) y datos de solo lectura.
-type settingsScreen struct{ sel int }
+// settingsScreen es AJUSTES: preferencias del cliente (Config), datos de solo
+// lectura y LEDGER-7 en su visor 3D.
+type settingsScreen struct {
+	sel int
+	art viewer
+}
 
 func (*settingsScreen) title() string { return "AJUSTES" }
 
@@ -39,6 +46,11 @@ func (s *settingsScreen) update(m *Model, msg tea.Msg) tea.Cmd {
 			s.change(m, -1)
 		}
 	case clickMsg:
+		// Los clics sobre el visor (a la derecha) no son opciones.
+		_, _, panel, _ := layout(m.w, m.h)
+		if lw, _ := splitViewer(panel.inner().w); msg.X >= lw {
+			return nil
+		}
 		if i := msg.Y - optRow; i >= 0 && i < nOpts {
 			s.sel = i
 			s.change(m, 1)
@@ -89,7 +101,24 @@ func (s *settingsScreen) view(m *Model, w, h int) string {
 			fg(th.Dim).Render(" · fijada por el tribunal al crear la partida"),
 		fg(th.Dim).Render("Ruta de la partida: "+m.opts.SavePath),
 	)
-	return lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(lines, "\n"))
+	body := lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(lines, "\n"))
+	return withViewer(m, &s.art, body, art.Ledger(ledgerTalk(m)), "run.ledger7(online)", w, h)
+}
+
+// ledgerTalk dice cuánto habla LEDGER-7 (0..1): 1 mientras el ticker escribe la
+// última línea (a 40 caracteres por segundo) y luego cae a 0 en un segundo. Con
+// animaciones reducidas no habla.
+func ledgerTalk(m *Model) float64 {
+	if m.Cfg.Calm || len(m.led.lines) == 0 {
+		return 0
+	}
+	n := utf8.RuneCountInString(m.led.lines[len(m.led.lines)-1])
+	typed := n * fx.FPS / 40 // fotogramas que tarda en escribirse
+	k := m.frame - m.led.since
+	if k < typed {
+		return 1
+	}
+	return max(0, 1-float64(k-typed)/fx.FPS)
 }
 
 // configFile es config.json.gz, en el mismo directorio que la partida.
