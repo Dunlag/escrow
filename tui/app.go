@@ -85,6 +85,9 @@ func New(o Options) *Model {
 // Init arranca el reloj de animación.
 func (m *Model) Init() tea.Cmd { return m.nextTick() }
 
+// artSpeed multiplica la velocidad de todas las animaciones 3D (giros, pulsos).
+const artSpeed = 2.0
+
 // fps es la cadencia de redibujo: 30 en el arranque (animaciones rápidas), 15 en
 // la partida (el arte 3D va a 15 y redibujar el HUD cuesta) y 10 en modo calma.
 func (m *Model) fps() int {
@@ -166,8 +169,10 @@ func (m *Model) tick(t time.Time) {
 	// transiciones, arranque) va a la misma velocidad real.
 	step := 30 / m.fps()
 	m.frame += step
-	// Reloj del arte 3D, en segundos. En modo calma gira a un tercio.
-	dt := float64(step) / 30
+	// Reloj del arte 3D: corre artSpeed veces más rápido que el real (los modelos
+	// están ajustados para un giro tranquilo; el usuario los quiere más vivos).
+	// En modo calma, a un tercio.
+	dt := float64(step) / 30 * artSpeed
 	if m.Cfg.Calm {
 		dt /= 3
 	}
