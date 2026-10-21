@@ -207,4 +207,13 @@ var assetsSpec = listSpec{
 	build:  engine.CmdBuild,
 	cancel: engine.CmdCancelBuild,
 	verb:   "construir",
+	scene: func(m *Model, id string, level int) art.Scene {
+		progress := -1.0
+		if j := m.Planet().Build; j != nil && j.Item == id {
+			total := m.U.Duration(m.Planet(), id, j.Level)
+			left := max(j.End.Sub(m.U.Now), 0)
+			progress = min(max(1-float64(left)/float64(total), 0), 1)
+		}
+		return art.Building(id, level, progress)
+	},
 }

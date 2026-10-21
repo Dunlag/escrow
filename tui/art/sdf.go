@@ -88,6 +88,18 @@ func Bounded(s SDF, r float64) SDF {
 	}
 }
 
+// Clip acota s a la caja |p| ≤ h: lejos de ella (más de 0,05) devuelve la distancia
+// por ejes, una cota inferior, sin evaluar s. Cerca de la cara evalúa s: si no, la
+// cota tendería a 0 y el rayo daría por buena una superficie que no existe.
+func Clip(s SDF, h Vec3) SDF {
+	return func(p Vec3) float64 {
+		if d := p.Abs().Sub(h).MaxComp(); d > 0.05 {
+			return d
+		}
+		return s(p)
+	}
+}
+
 // Translate mueve la forma a off.
 func Translate(s SDF, off Vec3) SDF { return func(p Vec3) float64 { return s(p.Sub(off)) } }
 
@@ -136,3 +148,42 @@ func Noise3(p Vec3) float64 {
 // hypot es √(a²+b²) sin las protecciones de desbordamiento de math.Hypot, que
 // aquí no hacen falta (coordenadas pequeñas) y lo hacen varias veces más lento.
 func hypot(a, b float64) float64 { return math.Sqrt(a*a + b*b) }
+
+// Array repite s en una rejilla de n[0]×n[1]×n[2] copias separadas step, la
+// primera en origin, y evalúa solo la copia más cercana: el coste no crece con el
+// número de copias. Las copias no deben solaparse (paso ≥ anchura de la pieza).
+func Array(s SDF, origin, step Vec3, n [3]int) SDF {
+	return func(p Vec3) float64 {
+		q := p.Sub(origin)
+		return s(q.Sub(V(
+			nearestIndex(q.X, step.X, n[0])*step.X,
+			nearestIndex(q.Y, step.Y, n[1])*step.Y,
+			nearestIndex(q.Z, step.Z, n[2])*step.Z)))
+	}
+}
+
+// nearestIndex es el índice de la copia más cercana a v con paso st (0 si hay una).
+func nearestIndex(v, st float64, n int) float64 {
+	if n <= 1 || st == 0 {
+		return 0
+	}
+	return math.Round(min(max(v/st, 0), float64(n-1)))
+}
+
+// Radial repite s n veces alrededor del eje Y (la copia k girada k·2π/n desde +X)
+// y evalúa solo la más cercana al rayo. Las copias no deben solaparse.
+func Radial(s SDF, n int) SDF {
+	step := 2 * math.Pi / float64(n)
+	sa, ca := make([]float64, n), make([]float64, n) // seno y coseno de cada giro, una vez
+	for k := range n {
+		sa[k], ca[k] = math.Sincos(-float64(k) * step)
+	}
+	return func(p Vec3) float64 {
+		k := int(math.Round(math.Atan2(-p.Z, p.X)/step)) % n
+		if k < 0 {
+			k += n
+		}
+		sn, cs := sa[k], ca[k]
+		return s(V(cs*p.X+sn*p.Z, p.Y, -sn*p.X+cs*p.Z)) // p.RotY(-k·step)
+	}
+}
