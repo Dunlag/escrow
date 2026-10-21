@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/Dunlag/escrow/engine"
+	"github.com/Dunlag/escrow/tui/art"
 	"github.com/Dunlag/escrow/tui/fx"
 )
 
@@ -27,10 +28,15 @@ type listSpec struct {
 	build  string                     // comando de construir o investigar
 	cancel string                     // comando de cancelar
 	verb   string                     // "construir" o "investigar"
+	// scene es el modelo 3D del elemento seleccionado (nil = sin visor).
+	scene func(m *Model, id string, level int) art.Scene
 }
 
-// itemList es el cursor y el desplazamiento de la lista.
-type itemList struct{ cur, top int }
+// itemList es el cursor, el desplazamiento de la lista y su visor 3D.
+type itemList struct {
+	cur, top int
+	art      viewer
+}
 
 // update aplica teclas (↑↓ jk, ↵, x) y clics. Las acciones van por m.apply.
 func (l *itemList) update(m *Model, msg tea.Msg, sp listSpec) tea.Cmd {
@@ -55,8 +61,10 @@ func (l *itemList) update(m *Model, msg tea.Msg, sp listSpec) tea.Cmd {
 		}
 	case clickMsg:
 		// Un clic en otra fila la selecciona; en la ya seleccionada, la ejecuta.
+		// Los clics sobre el visor (a la derecha) no son filas.
+		lw, _ := splitViewer(panel.inner().w)
 		row := l.top + msg.Y
-		if msg.Y < rows && row < len(sp.items) {
+		if msg.X < lw && msg.Y < rows && row < len(sp.items) {
 			if row == l.cur {
 				m.apply(sp.build, sp.items[row].ID)
 			}
@@ -91,7 +99,12 @@ func (l *itemList) view(m *Model, sp listSpec, w, h int) string {
 		b = append(b, fg(th.Good).Render("Requisitos cumplidos"))
 	}
 	b = append(b, fg(th.Dim).Render("↵ "+sp.verb+" · x cancelar · ↑↓ elegir"))
-	return lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(b, "\n"))
+	body := lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(b, "\n"))
+	if sp.scene == nil {
+		return body
+	}
+	lvl := sp.level(m, def.ID)
+	return withViewer(m, &l.art, body, sp.scene(m, def.ID, lvl), fmt.Sprintf("run.%s(nv%d)", def.ID, lvl), w, h)
 }
 
 // row dibuja la fila i en una sola línea: cursor, nombre, nivel, duración del

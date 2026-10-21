@@ -60,6 +60,7 @@ type Model struct {
 	now   func() time.Time // inyectable en tests
 	w, h  int
 	frame int
+	animT float64 // segundos de animación del arte 3D (ver tick)
 	phase int
 
 	screens []screen
@@ -152,6 +153,12 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 // tick avanza animaciones (cada fotograma), el universo (cada segundo) y el autoguardado.
 func (m *Model) tick(t time.Time) {
 	m.frame++
+	// Reloj del arte 3D: segundos de animación. En modo calma gira a un tercio.
+	if m.Cfg.Calm {
+		m.animT += 1.0 / 10 / 3
+	} else {
+		m.animT += 1.0 / 30
+	}
 	if m.U == nil || m.phase != phaseGame { // en el arranque no avanza ni se guarda
 		return
 	}

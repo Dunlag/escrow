@@ -9,12 +9,14 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/Dunlag/escrow/engine"
+	"github.com/Dunlag/escrow/tui/art"
 	"github.com/Dunlag/escrow/tui/fx"
 )
 
 // overviewScreen es el RESUMEN: recursos, Red y colas de la filial.
 type overviewScreen struct {
 	rollers [3]fx.Roller // contadores que "ruedan" hacia el valor real
+	art     viewer       // la filial en 3D
 }
 
 func (*overviewScreen) title() string                        { return "RESUMEN" }
@@ -64,7 +66,14 @@ func (s *overviewScreen) view(m *Model, w, h int) string {
 	b = append(b, queueLines(m, "Obra", p.Build)...)
 	b = append(b, queueLines(m, "I+D", m.U.Player(PlayerID).Lab)...)
 
-	return lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(b, "\n"))
+	body := lipgloss.NewStyle().MaxWidth(w).MaxHeight(h).Render(strings.Join(b, "\n"))
+	bl := p.Buildings
+	st := art.PlanetState{
+		Mines:   bl["ferrite_mine"] + bl["silicon_mine"] + bl["plasma_extractor"],
+		Factory: bl["factory"],
+		Grid:    bl["grid_plant"],
+	}
+	return withViewer(m, &s.art, body, art.Planet(st), "run.filial("+p.ID+")", w, h)
 }
 
 // queueLines dibuja una cola: su nombre y, debajo, la barra y el tiempo restante.
