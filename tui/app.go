@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Dunlag/escrow/engine"
 	"github.com/Dunlag/escrow/save"
@@ -84,12 +85,20 @@ func New(o Options) *Model {
 // Init arranca el reloj de animación.
 func (m *Model) Init() tea.Cmd { return m.nextTick() }
 
-func (m *Model) nextTick() tea.Cmd {
-	fps := 30
-	if m.Cfg.Calm {
-		fps = 10
+// fps es la cadencia de redibujo: 30 en el arranque (animaciones rápidas), 15 en
+// la partida (el arte 3D va a 15 y redibujar el HUD cuesta) y 10 en modo calma.
+func (m *Model) fps() int {
+	switch {
+	case m.Cfg.Calm:
+		return 10
+	case m.phase == phaseBoot:
+		return 30
 	}
-	return tea.Tick(time.Second/time.Duration(fps), func(t time.Time) tea.Msg { return tickMsg(t) })
+	return 15
+}
+
+func (m *Model) nextTick() tea.Cmd {
+	return tea.Tick(time.Second/time.Duration(m.fps()), func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Update es el bucle de mensajes.
@@ -152,13 +161,17 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 
 // tick avanza animaciones (cada fotograma), el universo (cada segundo) y el autoguardado.
 func (m *Model) tick(t time.Time) {
-	m.frame++
-	// Reloj del arte 3D: segundos de animación. En modo calma gira a un tercio.
+	// m.frame cuenta en unidades de 1/30 s sea cual sea la cadencia: a 15 fps cada
+	// tick suma 2. Así todo lo que se mide en fotogramas (máquina de escribir,
+	// transiciones, arranque) va a la misma velocidad real.
+	step := 30 / m.fps()
+	m.frame += step
+	// Reloj del arte 3D, en segundos. En modo calma gira a un tercio.
+	dt := float64(step) / 30
 	if m.Cfg.Calm {
-		m.animT += 1.0 / 10 / 3
-	} else {
-		m.animT += 1.0 / 30
+		dt /= 3
 	}
+	m.animT += dt
 	if m.U == nil || m.phase != phaseGame { // en el arranque no avanza ni se guarda
 		return
 	}
@@ -267,14 +280,41 @@ func (m *Model) viewHUD() string {
 
 // box dibuja content dentro de un borde que ocupa exactamente r. El contenido se
 // recorta (nunca se reparte en más líneas) para no descuadrar el ratón.
+//
+// Se dibuja a mano y no con lipgloss.Border: aquí pasa todo el panel (con el arte
+// 3D, miles de secuencias de color) en cada fotograma, y lipgloss lo medía varias
+// veces con segmentación Unicode completa (un tercio del tiempo del fotograma).
+// Aquí cada línea se mide una vez y con wcwidth, que basta para nuestros glifos
+// (todos de 1 celda; ver art.TestGlyphsAreOneCellWide).
 func (m *Model) box(r rect, border color.Color, content string) string {
 	in := r.inner()
-	content = lipgloss.NewStyle().MaxWidth(in.w).MaxHeight(in.h).Render(content)
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).BorderForeground(border).
-		Foreground(m.th().Fg).
-		Width(r.w).Height(r.h).
-		Render(content)
+	bs := lipgloss.NewStyle().Foreground(border)
+	pre, post := sgr(lipgloss.NewStyle().Foreground(m.th().Fg)) // texto sin estilo → Fg
+	side := bs.Render("│")
+	lines := strings.SplitN(content, "\n", in.h+1)
+	var b strings.Builder
+	b.WriteString(bs.Render("╭" + strings.Repeat("─", in.w) + "╮"))
+	for y := range in.h {
+		l := ""
+		if y < len(lines) {
+			l = lines[y]
+		}
+		wd := ansi.StringWidthWc(l)
+		if wd > in.w {
+			l, wd = ansi.TruncateWc(l, in.w, ""), in.w
+		}
+		b.WriteString("\n" + side + pre + l + post + strings.Repeat(" ", in.w-wd) + side)
+	}
+	b.WriteString("\n" + bs.Render("╰"+strings.Repeat("─", in.w)+"╯"))
+	return b.String()
+}
+
+// sgr devuelve las secuencias que abren y cierran el estilo st, para envolver
+// texto sin volver a medirlo.
+func sgr(st lipgloss.Style) (pre, post string) {
+	s := st.Render("x")
+	i := strings.Index(s, "x")
+	return s[:i], s[i+1:]
 }
 
 // viewTopBar: recursos, Red, velocidad y fecha.

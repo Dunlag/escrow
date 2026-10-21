@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Viewer enmarca body (exactamente (w-2)×(h-2) celdas, como sale de Paint) con el
@@ -24,7 +25,7 @@ func Viewer(body string, w, h int, label string, pal Palette) string {
 		if y < len(rows) {
 			row = rows[y]
 		}
-		row += strings.Repeat(" ", max(w-2-lipgloss.Width(row), 0))
+		row += strings.Repeat(" ", max(w-2-ansi.StringWidthWc(row), 0)) // Paint ya da w-2; esto cubre filas cortas
 		lines = append(lines, dim.Render("‹")+row+dim.Render("›"))
 	}
 	// Etiqueta: "‹- run.algo() - - - -›", recortada si no cabe.

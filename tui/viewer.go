@@ -2,8 +2,9 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 
-	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Dunlag/escrow/tui/art"
 )
@@ -75,6 +76,31 @@ func withViewer(m *Model, v *viewer, body string, s art.Scene, label string, w, 
 	if vw == 0 {
 		return body
 	}
-	left := lipgloss.NewStyle().Width(lw).Height(h).MaxWidth(lw).MaxHeight(h).Render(body)
-	return lipgloss.JoinHorizontal(lipgloss.Top, left, " ", v.view(m, s, vw, h, label))
+	return joinCols(body, lw, v.view(m, s, vw, h, label), h)
+}
+
+// joinCols pone left (recortado o rellenado a lw celdas) y right uno al lado del
+// otro, línea a línea, en h líneas. Mide cada línea una vez (lipgloss.JoinHorizontal
+// las medía varias, y con el arte 3D eso era una parte grande del fotograma).
+func joinCols(left string, lw int, right string, h int) string {
+	ls, rs := strings.SplitN(left, "\n", h+1), strings.SplitN(right, "\n", h+1)
+	var b strings.Builder
+	for y := range h {
+		l, r := "", ""
+		if y < len(ls) {
+			l = ls[y]
+		}
+		if y < len(rs) {
+			r = rs[y]
+		}
+		wd := ansi.StringWidthWc(l)
+		if wd > lw {
+			l, wd = ansi.TruncateWc(l, lw, ""), lw
+		}
+		if y > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(l + strings.Repeat(" ", lw-wd+1) + r)
+	}
+	return b.String()
 }
