@@ -171,3 +171,28 @@ func TestBootViewFitsTerminal(t *testing.T) {
 		check("confirmación")
 	}
 }
+
+// Al acabar el arranque en 160×45 están el prompt, el visor y el menú, y la vista
+// mide exactamente h líneas. En los bordes del tamaño mínimo (80×30 con visor, 80×29
+// y 80×24 sin él) también cabe todo.
+func TestBootEndsWithPromptAndMenu(t *testing.T) {
+	for _, size := range [][2]int{{160, 45}, {80, 30}, {80, 29}, {MinW, MinH}} {
+		m, _ := boot(t, true, false)
+		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		finish(m)
+		v := m.View().Content
+		if !strings.Contains(v, "Nueva partida") {
+			t.Errorf("%v: al acabar el arranque no hay menú:\n%s", size, v)
+		}
+		if bootBig(size[0], size[1]) != strings.Contains(v, "‹") {
+			t.Errorf("%v: el visor 3D debería estar=%v", size, bootBig(size[0], size[1]))
+		}
+		if !strings.Contains(v, bootPrompt) {
+			t.Errorf("%v: al acabar el arranque falta %q:\n%s", size, bootPrompt, v)
+		}
+		if n := len(strings.Split(v, "\n")); n != size[1] {
+			t.Errorf("%v: la vista tiene %d líneas, quiero %d", size, n, size[1])
+		}
+		fits(t, v, size[0], size[1])
+	}
+}
