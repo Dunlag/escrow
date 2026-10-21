@@ -17,10 +17,10 @@ func TestLogoLetterRuns(t *testing.T) {
 		p    Vec3
 		in   bool
 	}{
-		{"primer píxel del tramo", V(-2, 2, 0), true},
-		{"segundo píxel del tramo", V(-1, 2, 0), true},
-		{"hueco entre tramos", V(0, 2, 0), false},
-		{"píxel suelto", V(2, 2, 0), true},
+		{"primer píxel del tramo", V(-2, 2*logoStretch, 0), true},
+		{"segundo píxel del tramo", V(-1, 2*logoStretch, 0), true},
+		{"hueco entre tramos", V(0, 2*logoStretch, 0), false},
+		{"píxel suelto", V(2, 2*logoStretch, 0), true},
 		{"fila vacía", V(-2, 0, 0), false},
 	} {
 		if d := letter(c.p); (d < 0) != c.in {
