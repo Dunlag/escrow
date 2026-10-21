@@ -567,7 +567,7 @@ func (s *fleetScreen) missing(m *Model, pr sendPlan) []string {
 		return []string{"Elija al menos una nave."}
 	}
 	var out []string
-	if sd.to == p.Coords {
+	if sd.to == p.Coords && pr.mission != engine.MissionRecycle {
 		out = append(out, "El destino es la propia filial.")
 	}
 	switch pr.mission {

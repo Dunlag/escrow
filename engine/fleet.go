@@ -223,7 +223,9 @@ func (u *Universe) sendFleet(pl *Player, p *Planet, c Command) error {
 	if c.Speed < 10 || c.Speed > 100 || c.Speed%10 != 0 {
 		return ErrSpeed
 	}
-	if !c.To.Valid() || c.To == p.Coords {
+	// Reciclar en la propia posición sí vale: los escombros de una incursión
+	// repelida caen en la órbita de la filial.
+	if !c.To.Valid() || (c.To == p.Coords && c.Mission != MissionRecycle) {
 		return ErrTarget
 	}
 	target := u.PlanetAt(c.To)

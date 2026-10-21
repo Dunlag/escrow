@@ -209,6 +209,10 @@ func TestRaidArrivesAndIsRepelled(t *testing.T) {
 	if e := lastEvent(u); e.Kind != EvRaidRepelled {
 		t.Fatalf("último evento %+v", e)
 	}
+	// Los drones derribados dejan escombros en la órbita: se reciclan sin salir de casa.
+	if err := send(u, p, p.Coords, MissionRecycle, map[string]int{"recycler": 1}, Resources{}); err != nil {
+		t.Errorf("reciclar los escombros de la propia filial: %v", err)
+	}
 	u.Advance(raid.Return)
 	for _, f := range u.Fleets {
 		if f == raid {
