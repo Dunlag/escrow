@@ -85,7 +85,7 @@ type Model struct {
 func New(o Options) *Model {
 	m := &Model{U: o.Universe, opts: o, Cfg: o.Config, now: time.Now}
 	m.screens = []screen{&overviewScreen{}, &assetsScreen{}, &researchScreen{},
-		&galaxyScreen{}, &fleetScreen{}, &reportsScreen{}, &settingsScreen{}}
+		&galaxyScreen{}, &fleetScreen{}, &reportsScreen{}, &settingsScreen{}, &corpsScreen{}}
 	return m
 }
 
@@ -162,7 +162,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // keyCapturer es una pantalla que, mientras escribe en un campo (cantidades,
-// coordenadas…), quiere todas las teclas, también los atajos globales (1-7, [ ],
+// coordenadas…), quiere todas las teclas, también los atajos globales (1-8, [ ],
 // tab, q). Debe soltar el foco con Esc o Enter. ctrl+c siempre sale.
 //
 // Se pregunta en cada tecla y la pantalla debe responder con su estado actual, no
@@ -186,7 +186,7 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			return tea.Quit
-		case "1", "2", "3", "4", "5", "6", "7":
+		case "1", "2", "3", "4", "5", "6", "7", "8":
 			m.cur = int(k[0] - '1')
 			return nil
 		case "[", "]":
