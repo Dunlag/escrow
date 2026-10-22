@@ -24,12 +24,16 @@ func layout(w, h int) (top, menu, panel, tick rect) {
 // dataW es el ancho que necesitan los datos (las filas de ACTIVOS miden 64).
 const dataW = 64
 
+// viewerMaxW es el ancho máximo del visor 3D: más ancho no se ve mejor, solo
+// quita sitio a los datos y cuesta más dibujarlo.
+const viewerMaxW = 56
+
 // splitViewer reparte el ancho útil del panel entre los datos (lw) y el visor 3D
 // (vw), con una columna de separación. Los datos se quedan con lo que necesitan y
-// el visor con el resto (hasta 80). Si el visor no llega a 36 no se muestra: las
-// pantallas siguen funcionando como en el M2.
+// el visor con el resto (hasta viewerMaxW). Si el visor no llega a 36 no se
+// muestra: las pantallas siguen funcionando como en el M2.
 func splitViewer(w int) (lw, vw int) {
-	vw = min(w-dataW-1, 80)
+	vw = min(w-dataW-1, viewerMaxW)
 	if vw < 36 {
 		return w, 0
 	}

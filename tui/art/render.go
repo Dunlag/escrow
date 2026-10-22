@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"sync/atomic"
 )
 
 // Scene es un modelo listo para dibujar.
@@ -81,15 +82,17 @@ func Render(s Scene, t float64, w, h int) []Cell {
 	return cells
 }
 
-// rows reparte las filas entre los núcleos. Cada fila escribe solo sus celdas, así
-// que el resultado es idéntico al secuencial. Por eso una SDF nunca debe modificar
+// rows reparte las filas entre los núcleos. Cada goroutine coge la siguiente fila
+// libre (las del borde de la silueta cuestan mucho más que las vacías: un reparto
+// fijo dejaba núcleos ociosos). Cada fila escribe solo sus celdas, así que el
+// resultado es idéntico al secuencial. Por eso una SDF nunca debe modificar
 // estado: la evalúan varias goroutines a la vez.
 func rows(h int, fn func(y int)) {
-	workers := min(runtime.GOMAXPROCS(0), h)
+	var next atomic.Int64
 	var wg sync.WaitGroup
-	for k := range workers {
+	for range min(runtime.GOMAXPROCS(0), h) {
 		wg.Go(func() {
-			for y := k; y < h; y += workers {
+			for y := int(next.Add(1) - 1); y < h; y = int(next.Add(1) - 1) {
 				fn(y)
 			}
 		})

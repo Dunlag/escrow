@@ -59,36 +59,28 @@ type Palette struct {
 const levels = 6 // tonos entre Dim y Hi
 
 // Paint convierte las celdas en texto con color: w columnas exactas por fila.
-// Agrupa celdas contiguas del mismo tono en un solo estilo (mucho menos ANSI).
+// Agrupa celdas contiguas del mismo tono y escribe el color en ANSI directo:
+// lipgloss.Render por tramo costaba la mitad del fotograma. Bubble Tea adapta
+// luego el color verdadero al perfil del terminal.
 func Paint(cells []Cell, w, h int, pal Palette, calm bool) string {
-	var styles [levels + 1]lipgloss.Style // el último, acento
+	var sgr [levels + 1]string // el último, acento
 	for i := range levels {
 		t := float64(i) / (levels - 1)
 		c := mix(pal.Dim, pal.Fg, min(t*2, 1))
 		if t > 0.5 {
 			c = mix(pal.Fg, pal.Hi, (t-0.5)*2)
 		}
-		styles[i] = lipgloss.NewStyle().Foreground(c)
+		sgr[i] = fgSGR(c, false)
 	}
-	styles[levels] = lipgloss.NewStyle().Foreground(pal.Accent).Bold(true)
+	sgr[levels] = fgSGR(pal.Accent, true)
 
 	var b strings.Builder
+	b.Grow(w * h * 4)
 	for y := range h {
 		if y > 0 {
 			b.WriteByte('\n')
 		}
-		run, cur := []rune{}, -1
-		flush := func() {
-			if len(run) == 0 {
-				return
-			}
-			if cur < 0 {
-				b.WriteString(string(run))
-			} else {
-				b.WriteString(styles[cur].Render(string(run)))
-			}
-			run = run[:0]
-		}
+		cur := -1
 		for x := range w {
 			c := cells[y*w+x]
 			st, r := -1, ' '
@@ -100,14 +92,33 @@ func Paint(cells []Cell, w, h int, pal Palette, calm bool) string {
 				}
 			}
 			if st != cur {
-				flush()
+				if cur >= 0 {
+					b.WriteString(sgrReset)
+				}
+				if st >= 0 {
+					b.WriteString(sgr[st])
+				}
 				cur = st
 			}
-			run = append(run, r)
+			b.WriteRune(r)
 		}
-		flush()
+		if cur >= 0 {
+			b.WriteString(sgrReset)
+		}
 	}
 	return b.String()
+}
+
+const sgrReset = "\x1b[m"
+
+// fgSGR es la secuencia ANSI de color de texto (24 bits) de c, en negrita si bold.
+func fgSGR(c color.Color, bold bool) string {
+	r, g, bl, _ := c.RGBA()
+	b := ""
+	if bold {
+		b = "1;"
+	}
+	return fmt.Sprintf("\x1b[%s38;2;%d;%d;%dm", b, r>>8, g>>8, bl>>8)
 }
 
 // mix interpola dos colores (t de 0 a 1).

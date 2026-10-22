@@ -136,7 +136,7 @@ func greedy(u *Universe, p *Planet, end time.Time) {
 	mines := []string{"ferrite_mine", "silicon_mine", "plasma_extractor", "lab", "factory"}
 	for t := u.Now; t.Before(end); t = t.Add(time.Hour) {
 		u.Advance(t)
-		if prod, cons := Energy(p); cons >= prod {
+		if prod, cons := u.Energy(p); cons >= prod {
 			build(u, "grid_plant", t)
 		}
 		for _, m := range mines {

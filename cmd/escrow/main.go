@@ -46,7 +46,9 @@ func main() {
 		cfg.Calm = true
 	}
 	m := tui.New(tui.Options{Universe: u, SavePath: path, Speed: *speed, Config: cfg})
-	if _, err := tea.NewProgram(m).Run(); err != nil {
+	// El renderer de Bubble Tea se limita a 60 fps por defecto; el tope real lo
+	// pone la cadencia elegida en AJUSTES (hasta 120).
+	if _, err := tea.NewProgram(m, tea.WithFPS(120)).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "escrow:", err)
 		os.Exit(1)
 	}

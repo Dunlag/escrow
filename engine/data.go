@@ -145,8 +145,9 @@ var curve = func() (t [64]float64) {
 	return
 }()
 
-// Energy devuelve la Red generada y consumida en un planeta.
-func Energy(p *Planet) (prod, cons float64) {
+// Energy devuelve la Red generada y consumida en un planeta. Tecnología de la Red
+// del dueño suma un 5 % de Red generada por nivel.
+func (u *Universe) Energy(p *Planet) (prod, cons float64) {
 	for _, d := range Data.Buildings {
 		e := d.Energy * levelCurve(p.Buildings[d.ID])
 		if e > 0 {
@@ -155,13 +156,16 @@ func Energy(p *Planet) (prod, cons float64) {
 			cons -= e
 		}
 	}
+	if pl := u.Player(p.Owner); pl != nil {
+		prod *= 1 + 0.05*float64(pl.Research["grid_tech"])
+	}
 	return prod, cons
 }
 
 // Rates es la producción por hora de un planeta, con la velocidad del universo aplicada.
 func (u *Universe) Rates(p *Planet) Resources {
 	eff := 1.0
-	if prod, cons := Energy(p); cons > prod {
+	if prod, cons := u.Energy(p); cons > prod {
 		eff = prod / cons
 	}
 	var r Resources
@@ -202,12 +206,12 @@ func Capacity(p *Planet) Resources {
 // lo que tarda una unidad (level 1) en el astillero.
 func (u *Universe) Duration(p *Planet, id string, level int) time.Duration {
 	c := Cost(id, level)
-	div := Data.ResearchDivisor * float64(1+p.Buildings["lab"])
+	build, yard, div := u.divisors(p)
 	switch {
 	case isBuilding[id]:
-		div = Data.BuildDivisor * float64(1+p.Buildings["factory"])
+		div = build
 	case isShip[id] || isDefense[id]:
-		div = Data.BuildDivisor * float64(1+p.Buildings["shipyard"])
+		div = yard
 	}
 	d := time.Duration((c[Ferrite] + c[Silicon]) / div / u.Speed * float64(time.Hour)).Round(time.Second)
 	return max(d, time.Second)

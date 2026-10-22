@@ -61,7 +61,7 @@ func (s *overviewScreen) view(m *Model, w, h int) string {
 		))
 	}
 
-	prod, cons := engine.Energy(p)
+	prod, cons := m.U.Energy(p)
 	eff := 1.0
 	red := fg(th.Good)
 	if cons > prod {

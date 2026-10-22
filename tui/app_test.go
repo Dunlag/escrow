@@ -21,6 +21,7 @@ func game(t *testing.T) (*Model, *time.Time) {
 	clock := t0
 	m := New(Options{SavePath: filepath.Join(t.TempDir(), "p.json.gz"), Speed: 1})
 	m.now = func() time.Time { return clock }
+	t.Cleanup(func() { m.checkSave(true) }) // antes de borrar TempDir: un autoguardado puede estar escribiendo
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.Update(key("enter")) // salta la animación del arranque
 	m.Update(key("enter")) // sin partida guardada, la opción marcada es Nueva partida
@@ -137,19 +138,37 @@ func TestQuitSavesAndResumes(t *testing.T) {
 	}
 }
 
-// A gameFPS, un segundo de ticks son 30 fotogramas (la unidad de tiempo de las
-// animaciones) y artSpeed segundos de arte 3D, aunque 30/25 no sea entero.
+// El reloj de animación es el real: un segundo de ticks son 30 fotogramas (la
+// unidad de las animaciones) y artSpeed segundos de arte 3D, lleguen los ticks a
+// tiempo o tarde. Una pausa larga cuenta como mucho 0,1 s.
 func TestGameClockIsRealTime(t *testing.T) {
-	m, clock := game(t)
-	f0, a0 := m.frame, m.animT
-	for range gameFPS {
-		m.Update(tickMsg(*clock))
+	cases := []struct {
+		name   string
+		ticks  int
+		gap    time.Duration
+		frames int
+		art    float64
+	}{
+		{"60 ticks a tiempo", 60, time.Second / 60, 30, artSpeed},
+		{"25 ticks tardíos (40 ms)", 25, 40 * time.Millisecond, 30, artSpeed},
+		{"una pausa de 2 s", 1, 2 * time.Second, 3, 0.1 * artSpeed},
 	}
-	if got := m.frame - f0; got != 30 {
-		t.Errorf("1 s de ticks avanzó %d fotogramas, quiero 30", got)
-	}
-	if got := m.animT - a0; got < artSpeed-1e-9 || got > artSpeed+1e-9 {
-		t.Errorf("1 s de ticks avanzó %.3f s de arte, quiero %v", got, artSpeed)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m, clock := game(t)
+			m.Update(tickMsg(*clock)) // primer tick: fija el instante de partida
+			f0, a0 := m.frame, m.animT
+			for range c.ticks {
+				*clock = clock.Add(c.gap)
+				m.Update(tickMsg(*clock))
+			}
+			if got := m.frame - f0; got != c.frames {
+				t.Errorf("avanzó %d fotogramas, quiero %d", got, c.frames)
+			}
+			if got := m.animT - a0; got < c.art-1e-6 || got > c.art+1e-6 { // 1 s / 60 no es exacto
+				t.Errorf("avanzó %.3f s de arte, quiero %v", got, c.art)
+			}
+		})
 	}
 }
 

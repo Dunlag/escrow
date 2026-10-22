@@ -81,6 +81,27 @@ func withViewer(m *Model, v *viewer, body string, s art.Scene, label string, w, 
 	return joinCols(body, lw, v.view(m, s, vw, h, label), h)
 }
 
+// withViewerPanel es withViewer con un panel de datos (below) bajo el visor: el
+// visor se queda en proporción (vw/2 filas, un modelo cuadrado en braille) y below
+// ocupa el resto de la columna. Si no caben al menos 4 filas de panel, el visor
+// ocupa toda la altura y below no se muestra; sin visor (panel estrecho) tampoco:
+// lo imprescindible tiene que ir en body.
+func withViewerPanel(m *Model, v *viewer, body string, s art.Scene, label string, below []string, w, h int) string {
+	lw, vw := splitViewer(w)
+	if vw == 0 {
+		return body
+	}
+	vh := min(h, vw/2)
+	if h-vh < 4 || len(below) == 0 {
+		vh = h
+	}
+	right := v.view(m, s, vw, vh, label)
+	if vh < h {
+		right += "\n" + strings.Join(fit(below, vw, h-vh), "\n")
+	}
+	return joinCols(body, lw, right, h)
+}
+
 // joinCols pone left (recortado o rellenado a lw celdas) y right uno al lado del
 // otro, línea a línea, en h líneas. Mide cada línea una vez (lipgloss.JoinHorizontal
 // las medía varias, y con el arte 3D eso era una parte grande del fotograma).

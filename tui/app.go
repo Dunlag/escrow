@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/Dunlag/escrow/ai"
 	"image/color"
@@ -29,8 +30,9 @@ const (
 
 // Config son las preferencias del cliente (no del universo). settings.go las persiste.
 type Config struct {
-	Calm    bool `json:"calm"`    // animaciones reducidas
-	Palette int  `json:"palette"` // índice en Themes
+	Calm    bool `json:"calm"`          // animaciones reducidas
+	Palette int  `json:"palette"`       // índice en Themes
+	FPS     int  `json:"fps,omitempty"` // cadencia (FPSOptions); 0 = defaultFPS
 }
 
 // Options configura New.
@@ -77,13 +79,16 @@ type Model struct {
 	boot        bootState
 	lastAdvance time.Time
 	lastSave    time.Time
-	quitAnyway  bool // el guardado al salir falló y ya se avisó
+	lastTick    time.Time  // tick anterior: el tiempo de animación es el real transcurrido
+	quitAnyway  bool       // el guardado al salir falló y ya se avisó
+	perf        perfMeter  // ESCROW_DEBUG=fps
+	saving      chan error // escritura del guardado en curso (nil = ninguna)
 }
 
 // New crea la interfaz. Si hay universo arranca igualmente por la secuencia de
 // boot, que ofrecerá "Continuar".
 func New(o Options) *Model {
-	m := &Model{U: o.Universe, opts: o, Cfg: o.Config, now: time.Now}
+	m := &Model{U: o.Universe, opts: o, Cfg: o.Config, now: time.Now, perf: newPerfMeter()}
 	m.screens = []screen{&overviewScreen{}, &assetsScreen{}, &researchScreen{},
 		&galaxyScreen{}, &fleetScreen{}, &reportsScreen{}, &settingsScreen{}, &corpsScreen{}}
 	return m
@@ -119,21 +124,22 @@ func (m *Model) Init() tea.Cmd { return m.nextTick() }
 // artSpeed multiplica la velocidad de todas las animaciones 3D (giros, pulsos).
 const artSpeed = 2.0
 
-// gameFPS es la cadencia de la partida (HUD y arte 3D se dibujan en cada tick).
-// ponytail: a 25 fps el juego ronda el 50-60 % de un núcleo; si hay que bajarlo,
-// esta constante o redibujar el arte un tick sí y otro no (ver viewer).
-const gameFPS = 25
+// FPSOptions son las cadencias que se pueden elegir en AJUSTES (Config.FPS).
+var FPSOptions = []int{30, 60, 120}
 
-// fps es la cadencia de redibujo: 30 en el arranque (animaciones rápidas),
-// gameFPS en la partida y 10 en modo calma.
+// defaultFPS es la cadencia de la partida si la configuración no dice otra.
+const defaultFPS = 60
+
+// fps es la cadencia de redibujo: la elegida en AJUSTES (60 por defecto) en la
+// partida y el arranque, y 10 en modo calma.
 func (m *Model) fps() int {
 	switch {
 	case m.Cfg.Calm:
 		return 10
-	case m.phase == phaseBoot:
-		return 30
+	case m.Cfg.FPS > 0:
+		return m.Cfg.FPS
 	}
-	return gameFPS
+	return defaultFPS
 }
 
 func (m *Model) nextTick() tea.Cmd {
@@ -216,22 +222,31 @@ func (m *Model) updateGame(msg tea.Msg) tea.Cmd {
 // tick avanza animaciones (cada fotograma), el universo (cada segundo) y el autoguardado.
 func (m *Model) tick(t time.Time) {
 	m.ticks++
-	// m.frame cuenta en unidades de 1/30 s sea cual sea la cadencia: a 25 fps cada
-	// tick vale 1,2 fotogramas, y la fracción se acumula para no perderla. Así todo
-	// lo que se mide en fotogramas (máquina de escribir, transiciones, arranque) va
-	// a la misma velocidad real.
-	m.frameFrac += 30 / float64(m.fps())
+	// El tiempo de animación es el real transcurrido desde el tick anterior: si un
+	// fotograma llega tarde, la animación no se frena (eso se veía como tirones).
+	// Tope de 100 ms para no saltar tras una pausa; sin tick anterior (o con el
+	// mismo instante, como en los tests), lo nominal.
+	dt := 1 / float64(m.fps())
+	if d := t.Sub(m.lastTick).Seconds(); !m.lastTick.IsZero() && d > 0 {
+		dt = min(d, 0.1)
+	}
+	m.lastTick = t
+	m.perf.frame(t)
+	// m.frame cuenta en unidades de 1/30 s sea cual sea la cadencia, y la fracción
+	// se acumula para no perderla. Así todo lo que se mide en fotogramas (máquina
+	// de escribir, transiciones, arranque) va a la misma velocidad real.
+	m.frameFrac += dt * 30
 	n := int(m.frameFrac + 1e-9) // 1,2+1,2+… en coma flotante da 0,9999…: que no se pierda el fotograma
 	m.frameFrac -= float64(n)
 	m.frame += n
 	// Reloj del arte 3D: corre artSpeed veces más rápido que el real (los modelos
 	// están ajustados para un giro tranquilo; el usuario los quiere más vivos).
 	// En modo calma, a un tercio.
-	dt := 1 / float64(m.fps()) * artSpeed
+	art := dt * artSpeed
 	if m.Cfg.Calm {
-		dt /= 3
+		art /= 3
 	}
-	m.animT += dt
+	m.animT += art
 	if m.U == nil || m.phase != phaseGame { // en el arranque no avanza ni se guarda
 		return
 	}
@@ -240,8 +255,48 @@ func (m *Model) tick(t time.Time) {
 		m.lastAdvance = t
 		m.observe()
 	}
+	m.checkSave(false)
 	if t.Sub(m.lastSave) >= 30*time.Second {
-		m.save()
+		m.autosave()
+	}
+}
+
+// autosave guarda sin bloquear la interfaz: serializa aquí (la foto del universo
+// debe ser consistente) y comprime y escribe en segundo plano (el fsync de
+// save.Save puede tardar decenas de ms: era un tirón cada 30 s).
+func (m *Model) autosave() {
+	if m.U == nil || m.opts.SavePath == "" || m.saving != nil {
+		return
+	}
+	m.lastSave = m.now()
+	data, err := json.Marshal(m.U)
+	if err != nil {
+		m.say("ERROR al guardar la partida: " + err.Error())
+		return
+	}
+	ch, path := make(chan error, 1), m.opts.SavePath
+	m.saving = ch
+	go func() { ch <- save.Save(path, json.RawMessage(data)) }()
+}
+
+// checkSave recoge el resultado del autoguardado en curso; con wait, lo espera.
+func (m *Model) checkSave(wait bool) {
+	if m.saving == nil {
+		return
+	}
+	var err error
+	if wait {
+		err = <-m.saving
+	} else {
+		select {
+		case err = <-m.saving:
+		default:
+			return
+		}
+	}
+	m.saving = nil
+	if err != nil {
+		m.say("ERROR al guardar la partida: " + err.Error())
 	}
 }
 
@@ -288,6 +343,7 @@ func (m *Model) save() error {
 	if m.U == nil || m.opts.SavePath == "" {
 		return nil
 	}
+	m.checkSave(true) // que un autoguardado a medias no pise a este
 	m.lastSave = m.now()
 	if err := save.Save(m.opts.SavePath, m.U); err != nil {
 		m.say("ERROR al guardar la partida: " + err.Error())
@@ -310,7 +366,9 @@ func (m *Model) View() tea.View {
 	case m.phase == phaseBoot:
 		s = m.viewBoot()
 	default:
+		start := time.Now()
 		s = m.viewHUD()
+		m.perf.view(time.Since(start))
 	}
 	v := tea.NewView(s)
 	v.AltScreen = true
@@ -399,7 +457,7 @@ func (m *Model) viewTopBar() string {
 		parts = append(parts, fg(th.Accent2).Render(names[i])+" "+st.Render(num(p.Res[i]))+fg(th.Dim).Render(" +"+num(rate[i])+"/h"))
 		lean = append(lean, fg(th.Accent2).Render(names[i])+" "+st.Render(num(p.Res[i])))
 	}
-	prod, cons := engine.Energy(p)
+	prod, cons := m.U.Energy(p)
 	red := fg(th.Good).Render("RED +" + num(prod-cons))
 	if cons > prod {
 		red = fg(th.Bad).Render("RED " + num(prod-cons))
@@ -416,6 +474,9 @@ func (m *Model) viewTopBar() string {
 	stats := strings.Join(parts, "  ") + sep + red + sep + speed
 	leanStats := strings.Join(lean, "  ") + sep + red + sep + speed
 	date := fg(th.Dim).Render(loreDate(m.U.Now))
+	if p := m.perf.label(m.fps()); p != "" {
+		date = fg(th.Warn).Render(p) // modo diagnóstico: la fecha cede su sitio
+	}
 	cands := []string{ident + sep + stats + sep + date, ident + sep + stats, short + sep + stats, stats}
 	if alert := raidAlert(m); alert != "" {
 		// Con una incursión, la alerta pesa más que las tasas: si no cabe, se quitan antes.

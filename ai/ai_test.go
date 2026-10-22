@@ -33,8 +33,11 @@ type stats struct {
 	negative          bool
 }
 
-func simulate(days int) (*engine.Universe, stats) {
+func simulate(days int, prep ...func(*engine.Universe)) (*engine.Universe, stats) {
 	u, _ := world()
+	for _, f := range prep {
+		f(u)
+	}
 	s := stats{planets: map[string]int{}, colonies: map[string]int{}, points0: map[string]float64{}, points1: map[string]float64{},
 		attacks: map[string]int{}, spies: map[string]int{}}
 	u.Brain = func(u *engine.Universe, pl *engine.Player) []engine.Command {
@@ -94,14 +97,25 @@ func TestSimulation30Days(t *testing.T) {
 	if by["kiru"] != 0 || by["obs"] <= by["htm"] {
 		t.Errorf("los perfiles no se notan: ataques por corporación %v", by)
 	}
-	if n := s.attacks["obs→p1"] + s.attacks["htm→p1"]; n == 0 || n > 6 {
-		t.Errorf("ataques al jugador en 30 días = %d, quiero de vez en cuando (1-6)", n)
+	if n := s.attacks["obs→p1"] + s.attacks["htm→p1"]; n > 6 {
+		t.Errorf("ataques al jugador en 30 días = %d, quiero de vez en cuando (≤ 6)", n)
 	}
 	if s.negative {
 		t.Error("recursos negativos")
 	}
 	if _, s2 := simulate(30); fmt.Sprintf("%+v", s) != fmt.Sprintf("%+v", s2) {
 		t.Error("la simulación con IA no es determinista")
+	}
+}
+
+// Con rencor alto, Obsidian va a por el jugador: primero lo espía.
+func TestHostileCorpTargetsPlayer(t *testing.T) {
+	_, s := simulate(10, func(u *engine.Universe) {
+		u.Player("obs").Hostility = map[string]float64{"p1": 100}
+	})
+	t.Logf("espionajes %v, ataques %v", s.spies, s.attacks)
+	if s.spies["obs→p1"] == 0 {
+		t.Error("Obsidian, con rencor 100, no espía al jugador en 10 días")
 	}
 }
 

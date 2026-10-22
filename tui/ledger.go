@@ -69,7 +69,7 @@ func (m *Model) snap() snapshot {
 		d, _ := engine.Def(j.Item)
 		s.lab = d.Name
 	}
-	prod, cons := engine.Energy(p)
+	prod, cons := m.U.Energy(p)
 	s.deficit = cons > prod
 	capa := engine.Capacity(p)
 	for i := range s.full {
