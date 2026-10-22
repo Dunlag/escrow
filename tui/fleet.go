@@ -924,11 +924,11 @@ func (s *fleetScreen) flights(m *Model) []*engine.Fleet {
 			out = append(out, f)
 		}
 	}
-	return append(out, incomingRaids(m)...)
+	return append(out, incomingAttacks(m)...)
 }
 
-// raidRow dibuja una incursión de la ACU en tres líneas: a qué filial va, con cuántos
-// drones y cuánto falta. No se cancela.
+// raidRow dibuja un ataque que viene hacia el jugador (incursión de la ACU o
+// corporación) en tres líneas: quién, a qué filial, con qué y cuánto falta.
 func (s *fleetScreen) raidRow(m *Model, f *engine.Fleet, sel bool) []string {
 	th := m.th()
 	cur := "  "
@@ -945,8 +945,8 @@ func (s *fleetScreen) raidRow(m *Model, f *engine.Fleet, sel bool) []string {
 	}
 	prog, left, _ := legProgress(m, f)
 	return []string{
-		cur + fg(th.Bad).Bold(true).Render("INCURSIÓN ACU → "+to+", llega en "+dur(left)),
-		fg(th.Dim).Render("    " + shipName("acu_drone") + " ×" + num(float64(f.Ships["acu_drone"])) + " · desde " + from),
+		cur + fg(th.Bad).Bold(true).Render(attackLabel(m, f)+" → "+to+", llega en "+dur(left)),
+		fg(th.Dim).Render("    " + shipsSummary(f.Ships) + " · desde " + from),
 		"    " + fg(th.Bad).Render(fx.Bar(prog, 16)) + " " + fg(th.Dim).Render("ida · no se cancela"),
 	}
 }
@@ -955,7 +955,7 @@ func (s *fleetScreen) raidRow(m *Model, f *engine.Fleet, sel bool) []string {
 // próxima. Parpadea cada medio segundo (15 fotogramas de 1/30 s) cambiando de color,
 // sin cambiar de ancho. "" si no viene ninguna.
 func raidAlert(m *Model) string {
-	rs := incomingRaids(m)
+	rs := incomingAttacks(m)
 	if len(rs) == 0 {
 		return ""
 	}
@@ -965,15 +965,39 @@ func raidAlert(m *Model) string {
 		st = fg(th.Dim)
 	}
 	left := max(rs[0].Arrive.Sub(m.U.Now), 0)
-	return "  " + st.Render("⚠ INCURSIÓN "+dur(left))
+	label := "INCURSIÓN" // a 80 columnas no cabe más
+	if rs[0].Owner != "acu" {
+		label = "ATAQUE " + corpShort(m, rs[0].Owner)
+	}
+	return "  " + st.Render("⚠ "+label+" "+dur(left))
 }
 
-// incomingRaids son las incursiones de la ACU que van hacia una filial del jugador,
-// por orden de llegada. Las que ya vuelven no cuentan.
-func incomingRaids(m *Model) []*engine.Fleet {
+// attackLabel nombra un ataque entrante: "INCURSIÓN ACU" o "ATAQUE OBS".
+func attackLabel(m *Model, f *engine.Fleet) string {
+	if f.Owner == "acu" {
+		return "INCURSIÓN ACU"
+	}
+	return "ATAQUE " + corpShort(m, f.Owner)
+}
+
+// corpShort es el nombre corto de una franquicia (OBS, HTM, KIRU) o su nombre.
+func corpShort(m *Model, id string) string {
+	switch id {
+	case "htm", "obs", "kiru", "acu":
+		return strings.ToUpper(id)
+	}
+	if pl := m.U.Player(id); pl != nil {
+		return pl.Name
+	}
+	return id
+}
+
+// incomingAttacks son los ataques (incursiones de la ACU o de corporaciones) que
+// van hacia una filial del jugador, por orden de llegada. Los que vuelven no cuentan.
+func incomingAttacks(m *Model) []*engine.Fleet {
 	var out []*engine.Fleet
 	for _, f := range m.U.Fleets {
-		if f.Owner != "acu" || f.Mission != engine.MissionAttack || f.Back {
+		if f.Owner == PlayerID || f.Mission != engine.MissionAttack || f.Back {
 			continue
 		}
 		if t := m.U.PlanetAt(f.To); t != nil && t.Owner == PlayerID {
