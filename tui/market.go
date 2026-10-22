@@ -25,7 +25,8 @@ const (
 const (
 	rowFields = 10 // DOY: cantidad y recurso que se entrega
 	rowRecv   = 11 // RECIBO: lo que se recibe y recurso
-	rowButton = 12 // [ CAMBIAR ]
+	rowButton = 12 // [ CAMBIAR ] y [⇄]
+	rowSwapX  = 15 // columna donde empieza [⇄] en la fila de botones
 )
 
 // marketForm es el mercado de Kiru Logistics: "doy X de A → recibo Y de B" con
@@ -51,8 +52,8 @@ func (f *marketForm) pair() (int, int) {
 
 func (f *marketForm) setPair(g, t int) { f.give, f.get, f.set = g, t, true }
 
-// step pasa al recurso siguiente (dir = ±1) sin repetir el otro lado.
-func step(r, dir, other int) int {
+// marketStep pasa al recurso siguiente (dir = ±1) sin repetir el otro lado.
+func marketStep(r, dir, other int) int {
 	r = (r + dir + 3) % 3
 	if r == other {
 		r = (r + dir + 3) % 3
@@ -93,15 +94,17 @@ func (f *marketForm) key(m *Model, k string) {
 		dir := map[string]int{"left": -1, "right": 1}[k]
 		switch f.focus {
 		case fGive:
-			f.setPair(step(g, dir, t), t)
+			f.setPair(marketStep(g, dir, t), t)
 		case fGet:
-			f.setPair(g, step(t, dir, g))
+			f.setPair(g, marketStep(t, dir, g))
 		}
 	case k == "backspace":
 		f.amt = math.Floor(f.amt / 10)
 	case k == "m":
 		f.amt = math.Floor(m.Planet().Res[g])
 		f.focus = fAmount
+	case k == "s":
+		f.setPair(t, g)
 	case len(k) == 1 && k[0] >= '0' && k[0] <= '9':
 		if n := f.amt*10 + float64(k[0]-'0'); n <= 1e12 {
 			f.amt = n
@@ -111,7 +114,8 @@ func (f *marketForm) key(m *Model, k string) {
 }
 
 // click: un clic en un campo lo enfoca (y en un recurso ya enfocado lo cambia);
-// en [ CAMBIAR ] intercambia los lados. Los clics en el visor no son acciones.
+// [ CAMBIAR ] ejecuta el cambio como Enter y [⇄] intercambia los lados. Los clics
+// en el visor no son acciones.
 func (f *marketForm) click(m *Model, c clickMsg) {
 	_, _, panel, _ := layout(m.w, m.h)
 	lw, _ := splitViewer(panel.inner().w)
@@ -126,16 +130,19 @@ func (f *marketForm) click(m *Model, c clickMsg) {
 			return
 		}
 		if f.focus == fGive {
-			f.setPair(step(g, 1, t), t)
+			f.setPair(marketStep(g, 1, t), t)
 		}
 		f.focus = fGive
 	case rowRecv:
 		if f.focus == fGet {
-			f.setPair(g, step(t, 1, g))
+			f.setPair(g, marketStep(t, 1, g))
 		}
 		f.focus = fGet
 	case rowButton:
-		if c.X < 14 {
+		switch {
+		case c.X < rowSwapX:
+			f.send(m)
+		case c.X < rowSwapX+3:
 			f.setPair(t, g)
 		}
 	}
@@ -150,7 +157,7 @@ func (f *marketForm) send(m *Model) {
 	if err != nil {
 		return
 	}
-	m.say(fmt.Sprintf("LEDGER-7: Kiru Logistics confirma el cambio: %s %s por %s %s. "+
+	m.say(fmt.Sprintf("Kiru Logistics confirma el cambio: %s %s por %s %s. "+
 		"La comisión ya iba incluida; Kiru siempre está encantada de servirle.",
 		num(f.amt), resNames[g], num(got), resNames[t]))
 	f.amt = 0
@@ -167,7 +174,7 @@ func (f *marketForm) view(m *Model, w, h int) string {
 	// Filas fijas (ver rowFields…): con 16 líneas caben en 80×24.
 	var b []string
 	b = append(b, fg(th.Accent).Bold(true).Render("MERCADO · Kiru Logistics"))
-	b = append(b, fg(th.Dim).Render("Comisión "+pct(fee)+" · relación ")+relation(m, kiru))
+	b = append(b, fg(th.Dim).Render("Comisión "+pctES(fee)+" · relación ")+kiruRelation(m, kiru))
 	banner := ""
 	if embargo {
 		banner = fg(th.Bad).Bold(true).Reverse(true).Render(" EMBARGO · KIRU NO COMERCIA CON SU FRANQUICIA ")
@@ -219,12 +226,13 @@ func (f *marketForm) view(m *Model, w, h int) string {
 		fg(th.Good).Render("≈ "+cell(num(got), 12))+"  "+
 		fg(th.Dim).Render(" de  ")+
 		field(fGet, "‹ "+cell(resNames[t], 16)+" ›"))
-	b = append(b, "  "+fg(th.Accent2).Render("[ CAMBIAR ]")+
-		fg(th.Dim).Render("  ↵ ejecutar · tab campo · ←→ recurso · m máx · esc"))
+	b = append(b, "  "+fg(th.Accent2).Bold(true).Render("[ CAMBIAR ]")+"  "+
+		fg(th.Accent2).Render("[⇄]")+
+		fg(th.Dim).Render(" s invierte · tab campo · ←→ recurso · m máx"))
 	b = append(b, "")
 
 	if p != nil {
-		b = append(b, fg(th.Dim).Render("Tus existencias en "+p.Name+": "+stock(p.Res)))
+		b = append(b, fg(th.Dim).Render("Tus existencias en "+p.Name+": "+resStockES(p.Res)))
 	}
 	var kr engine.Resources
 	for _, k := range m.U.PlanetsOf(kiruID) {
@@ -232,12 +240,12 @@ func (f *marketForm) view(m *Model, w, h int) string {
 			kr[i] += k.Res[i]
 		}
 	}
-	b = append(b, fg(th.Dim).Render("Existencias de Kiru: "+stock(kr)))
+	b = append(b, fg(th.Dim).Render("Existencias de Kiru: "+resStockES(kr)))
 
 	// Lo que sobra de altura: las filiales de Kiru, de donde paga cada cambio.
 	var depots []string
 	for _, k := range m.U.PlanetsOf(kiruID) {
-		depots = append(depots, fg(th.Dim).Render(fmt.Sprintf("%s  %s  %s", k.Name, k.Coords, stock(k.Res))))
+		depots = append(depots, fg(th.Dim).Render(fmt.Sprintf("%s  %s  %s", k.Name, k.Coords, resStockES(k.Res))))
 	}
 	b = fill(th, b, h, "FILIALES DE KIRU · de dónde paga", depots)
 
@@ -245,8 +253,8 @@ func (f *marketForm) view(m *Model, w, h int) string {
 	return withViewer(m, &f.scene, body, art.CorpLogo(kiruID), "run.corp(kiru)", w, h)
 }
 
-// relation dice cómo le cae la franquicia a Kiru, con su rencor.
-func relation(m *Model, kiru *engine.Player) string {
+// kiruRelation dice cómo le cae la franquicia a Kiru, con su rencor.
+func kiruRelation(m *Model, kiru *engine.Player) string {
 	th := m.th()
 	if kiru == nil {
 		return fg(th.Dim).Render("—")
@@ -264,12 +272,12 @@ func relation(m *Model, kiru *engine.Player) string {
 	return st.Render(fmt.Sprintf("%s (rencor %s / 100)", label, num(h)))
 }
 
-// stock formatea las existencias de un recurso por cada tipo.
-func stock(r engine.Resources) string {
+// resStockES formatea las existencias de un recurso por cada tipo.
+func resStockES(r engine.Resources) string {
 	return fmt.Sprintf("FE %s · SQ %s · PL %s", num(r[0]), num(r[1]), num(r[2]))
 }
 
-// pct formatea una fracción como porcentaje al estilo español: 5,0 %.
-func pct(f float64) string {
+// pctES formatea una fracción como porcentaje al estilo español: 5,0 %.
+func pctES(f float64) string {
 	return strings.Replace(fmt.Sprintf("%.1f %%", f*100), ".", ",", 1)
 }

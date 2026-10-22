@@ -82,8 +82,8 @@ func TestMarketTradeMovesResources(t *testing.T) {
 	if f.amt != 0 {
 		t.Fatalf("la cantidad no vuelve a 0: %v", f.amt)
 	}
-	if last := m.led.lines[len(m.led.lines)-1]; !strings.HasPrefix(last, "LEDGER-7") {
-		t.Fatalf("sin aviso de LEDGER-7: %q", last)
+	if last := m.led.lines[len(m.led.lines)-1]; !strings.Contains(last, "confirma el cambio") {
+		t.Fatalf("sin frase de confirmación: %q", last)
 	}
 }
 
@@ -158,15 +158,31 @@ func TestMarketMaxButtonAndBackspace(t *testing.T) {
 	}
 }
 
+func TestMarketSwapKeyAndControl(t *testing.T) {
+	m, f := openMarket(t, 160, 45)
+	m.Update(key("s"))
+	if g, tt := f.pair(); g != engine.Silicon || tt != engine.Ferrite {
+		t.Fatalf("tecla s: %d por %d", g, tt)
+	}
+	clickAt(m, rowSwapX+1, rowButton) // [⇄]
+	if g, tt := f.pair(); g != engine.Ferrite || tt != engine.Silicon {
+		t.Fatalf("[⇄]: %d por %d", g, tt)
+	}
+}
+
 func TestMarketMouseFieldsAndButton(t *testing.T) {
 	m, f := openMarket(t, 160, 45)
 	clickAt(m, 2, rowRecv) // campo de recibo
 	if f.focus != fGet {
 		t.Fatalf("clic en RECIBO: campo %d", f.focus)
 	}
-	clickAt(m, 2, rowButton) // [ CAMBIAR ]
-	if g, tt := f.pair(); g != engine.Silicon || tt != engine.Ferrite {
-		t.Fatalf("CAMBIAR: %d por %d", g, tt)
+	p := m.Planet()
+	p.Res[engine.Ferrite] = 5000
+	before := p.Res
+	typeDigits(m, "100")
+	clickAt(m, 2, rowButton) // [ CAMBIAR ] ejecuta, como Enter
+	if p.Res[engine.Ferrite] != before[engine.Ferrite]-100 || p.Res[engine.Silicon] <= before[engine.Silicon] {
+		t.Fatalf("CAMBIAR no ejecutó el cambio: %v → %v", before, p.Res)
 	}
 }
 
