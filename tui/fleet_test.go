@@ -100,7 +100,7 @@ func TestCancelOutboundFleetOnlyOnce(t *testing.T) {
 	}
 	n := len(m.led.lines)
 	m.Update(key("x")) // ya vuelve: no se cancela, LEDGER-7 lo explica
-	if len(m.led.lines) == n || !strings.Contains(m.led.lines[len(m.led.lines)-1], "vuelve") {
+	if len(m.led.lines) == n || !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "vuelve") {
 		t.Fatalf("sin explicación al cancelar el regreso: %q", m.led.lines)
 	}
 }
@@ -285,7 +285,7 @@ func TestShieldDomeRefusesSecond(t *testing.T) {
 	if p.Yard != nil {
 		t.Fatalf("encargó una segunda cúpula: %+v", p.Yard)
 	}
-	if len(m.led.lines) == n || !strings.Contains(m.led.lines[len(m.led.lines)-1], "límite") {
+	if len(m.led.lines) == n || !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "límite") {
 		t.Fatalf("sin aviso del límite: %q", m.led.lines)
 	}
 }

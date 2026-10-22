@@ -15,7 +15,8 @@ import (
 //go:embed data/ledger.json
 var ledgerJSON []byte
 
-// phrases: clase de evento → variantes. Marcadores: {item}, {hours}.
+// phrases: clase de evento → variantes. Marcadores: {item}, {coords}, {hours},
+// y {att}/{def} en las noticias de batalla.
 var phrases map[string][]string
 
 func init() {
@@ -24,10 +25,25 @@ func init() {
 	}
 }
 
+// lineStyle decide cómo se pinta una línea del ticker.
+type lineStyle uint8
+
+const (
+	styleOwn    lineStyle = iota // avisos de sus propias operaciones
+	styleNews                    // noticias de las corporaciones
+	styleDanger                  // ataques y espionaje contra su filial
+)
+
+// tickerLine es una frase del ticker con su estilo.
+type tickerLine struct {
+	text  string
+	style lineStyle
+}
+
 // ledger es el ticker de LEDGER-7: historial de mensajes y la foto del estado
 // anterior para detectar qué ha cambiado (el motor no emite eventos).
 type ledger struct {
-	lines []string
+	lines []tickerLine
 	since int // fotograma en que empezó a escribirse la última línea
 	prev  snapshot
 	idle  int // segundos seguidos sin construir
@@ -100,12 +116,17 @@ func (m *Model) welcomeBack(away time.Duration) {
 	m.say(strings.ReplaceAll(line, "{hours}", fmt.Sprintf("%.1f", away.Hours())))
 }
 
-func (m *Model) pick(kind, item string) string {
+// phrase elige la variante de la clase kind según el fotograma, sin sustituir marcadores.
+func (m *Model) phrase(kind string) string {
 	v := phrases[kind]
 	if len(v) == 0 {
 		return kind
 	}
-	return strings.ReplaceAll(v[m.frame%len(v)], "{item}", item)
+	return v[m.frame%len(v)]
+}
+
+func (m *Model) pick(kind, item string) string {
+	return strings.ReplaceAll(m.phrase(kind), "{item}", item)
 }
 
 func (m *Model) sayKind(kind, item string) { m.say(m.pick(kind, item)) }
@@ -121,9 +142,11 @@ func (m *Model) sayErr(err error) {
 	}
 }
 
-// say añade una línea al ticker (se guardan las 50 últimas).
-func (m *Model) say(s string) {
-	m.led.lines = append(m.led.lines, s)
+// say añade una línea propia al ticker (se guardan las 50 últimas).
+func (m *Model) say(s string) { m.add(tickerLine{text: s}) }
+
+func (m *Model) add(l tickerLine) {
+	m.led.lines = append(m.led.lines, l)
 	if n := len(m.led.lines); n > 50 {
 		m.led.lines = m.led.lines[n-50:]
 	}
@@ -132,28 +155,61 @@ func (m *Model) say(s string) {
 
 func (m *Model) viewLedger(w int) string {
 	th := m.th()
-	line := ""
+	var l tickerLine
 	if n := len(m.led.lines); n > 0 {
-		line = m.led.lines[n-1]
+		l = m.led.lines[n-1]
 		if !m.Cfg.Calm {
-			line = fx.Typewriter(line, m.frame-m.led.since, 40)
+			l.text = fx.Typewriter(l.text, m.frame-m.led.since, 40)
 		}
 	}
-	return fg(th.Accent).Bold(true).Render("LEDGER-7 › ") + fg(th.Fg).Render(line)
+	switch l.style {
+	case styleNews:
+		return fg(th.Dim).Render("▪ NOTICIAS › ") + fg(th.Dim).Render(l.text)
+	case styleDanger:
+		return fg(th.Accent).Bold(true).Render("LEDGER-7 › ") + fg(th.Bad).Render(l.text)
+	}
+	return fg(th.Accent).Bold(true).Render("LEDGER-7 › ") + fg(th.Fg).Render(l.text)
 }
 
 // readEvents comenta los eventos nuevos del motor (flotas, astillero, colonias,
-// informes). Los marcadores son {item} (el detalle del evento) y {coords}.
+// informes, corporaciones). Los marcadores son {item} (el detalle del evento),
+// {coords}, y {att}/{def} en las batallas entre corporaciones.
 func (m *Model) readEvents() {
-	for _, ev := range m.U.Player(PlayerID).Events {
+	me := m.U.Player(PlayerID)
+	for _, ev := range me.Events {
 		if ev.Seq <= m.led.seq {
 			continue
 		}
 		m.led.seq = ev.Seq
-		detail := ev.Detail
-		if name, ok := missionNames[detail]; ok && ev.Kind == engine.EvReturned {
+		kind, detail := ev.Kind, ev.Detail
+		if name, ok := missionNames[detail]; ok && kind == engine.EvReturned {
 			detail = name // "spy" → "Due diligence"
 		}
-		m.say(strings.ReplaceAll(m.pick(ev.Kind, detail), "{coords}", ev.Coords.String()))
+		style := styleOwn
+		switch kind {
+		case engine.EvAttackIncoming, engine.EvSpied:
+			style = styleDanger
+		case engine.EvNewsColony, engine.EvNewsBattle, engine.EvNewsLeader:
+			style = styleNews
+		}
+		subs := []string{"{item}", detail, "{coords}", ev.Coords.String()}
+		switch kind {
+		case engine.EvNewsBattle:
+			f := append(strings.Split(ev.Detail, "|"), "", "", "") // att|def|ganador
+			subs = append(subs, "{att}", f[0], "{def}", f[1])
+			switch f[2] {
+			case "attacker":
+				kind = "news_battle_won"
+			case "defender":
+				kind = "news_battle_lost"
+			default:
+				kind = "news_battle_draw"
+			}
+		case engine.EvNewsLeader:
+			if detail == me.Name {
+				kind = "news_leader_you"
+			}
+		}
+		m.add(tickerLine{text: strings.NewReplacer(subs...).Replace(m.phrase(kind)), style: style})
 	}
 }

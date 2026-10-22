@@ -135,7 +135,7 @@ func TestGalaxySlashRejectsBadCoords(t *testing.T) {
 		m.Update(key(k))
 	}
 	m.Update(key("enter"))
-	if s.coords() != before || !strings.Contains(m.led.lines[len(m.led.lines)-1], "no existen") {
+	if s.coords() != before || !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "no existen") {
 		t.Fatalf("G:S inexistente: %q", m.led.lines)
 	}
 }
@@ -169,7 +169,7 @@ func TestGalaxySpyOnOwnPlanetSaysWhy(t *testing.T) {
 	if m.cur != scrGalaxy || m.draft != nil {
 		t.Fatal("espiar una filial propia abrió FLOTA")
 	}
-	if !strings.Contains(m.led.lines[len(m.led.lines)-1], "tuya") {
+	if !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "tuya") {
 		t.Fatalf("sin explicación: %q", m.led.lines)
 	}
 }
@@ -181,7 +181,7 @@ func TestGalaxyColonizeOccupiedDoesNothing(t *testing.T) {
 	if m.cur != scrGalaxy || m.draft != nil {
 		t.Fatal("colonizar una posición ocupada abrió FLOTA")
 	}
-	if !strings.Contains(m.led.lines[len(m.led.lines)-1], "Posición ocupada") {
+	if !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "Posición ocupada") {
 		t.Fatalf("sin explicación: %q", m.led.lines)
 	}
 }
