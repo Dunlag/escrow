@@ -56,9 +56,11 @@ func asteroid(t float64) SDF {
 	cut := Intersect(Box(V(2, 0.62, 2)), RotateZ(Box(V(0.64, 2, 2)), 0.45))
 	body := Intersect(rock, cut)
 	tip := Translate(Bounded(RotateZ(cone(0.14, 0.4), math.Pi/2), 0.42), V(-0.9, 0, 0))
-	// En su eje local (Y) el eje lleva tres aletas; RotateZ lo tumba sobre X.
-	fins := Bounded(Radial(Translate(Box(V(0.03, 0.9, 0.03)), V(0.14, 0, 0)), 3), 0.95)
-	shaft := Translate(Bounded(RotateZ(RotateY(Union(Cylinder(0.12, 0.9), fins), t*4), math.Pi/2), 1), V(0.4, 0, 0))
+	// Solo el tramo que asoma por +X: lo que queda dentro de la roca no se ve, y
+	// acotarlo a su sitio evita evaluar el eje en cada rayo que pasa por el centro.
+	// En su eje local (Y) lleva tres aletas; RotateZ lo tumba sobre X.
+	fins := Bounded(Radial(Translate(Box(V(0.03, 0.3, 0.03)), V(0.14, 0, 0)), 3), 0.36)
+	shaft := Translate(Bounded(RotateZ(RotateY(Union(Cylinder(0.12, 0.3), fins), t*4), math.Pi/2), 0.36), V(1.05, 0, 0))
 	return Union(body, tip, shaft)
 }
 
