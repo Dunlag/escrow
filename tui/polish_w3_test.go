@@ -324,9 +324,9 @@ func TestReportsSummaryUnderViewer(t *testing.T) {
 
 // ---- utilidades ----
 
-func TestWrapTextKeepsWords(t *testing.T) {
+func TestWrapStyledKeepsWords(t *testing.T) {
 	text := "Agujero rentable en roca barata. Las bajas laborales se contabilizan como desgaste de material."
-	lines := wrapText(lipgloss.NewStyle(), text, 20)
+	lines := wrapStyled(lipgloss.NewStyle(), text, 20)
 	for _, l := range lines {
 		if lipgloss.Width(l) > 20 {
 			t.Errorf("línea de %d celdas: %q", lipgloss.Width(l), l)

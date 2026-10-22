@@ -105,7 +105,7 @@ func (s *settingsScreen) view(m *Model, w, h int) string {
 		fmt.Sprintf("Fluidez: %d fps", fpsChoice(m)),
 		"Guardar partida ahora",
 	}
-	lines := wrapText(fg(th.Dim), "Preferencias del cliente: no tocan el universo.", lw)
+	lines := wrapStyled(fg(th.Dim), "Preferencias del cliente: no tocan el universo.", lw)
 	lines = append(lines, "")
 	for i, l := range labels {
 		mark, st := "  ", fg(th.Fg)
@@ -123,9 +123,9 @@ func (s *settingsScreen) view(m *Model, w, h int) string {
 		lines = append(lines, line)
 	}
 	lines = append(lines, "", fg(th.Accent2).Bold(true).Render("SOLO LECTURA"))
-	lines = append(lines, wrapText(fg(th.Fg), fmt.Sprintf("Velocidad del universo: x%g", m.U.Speed)+
+	lines = append(lines, wrapStyled(fg(th.Fg), fmt.Sprintf("Velocidad del universo: x%g", m.U.Speed)+
 		" · fijada por el tribunal al crear la partida", lw)...)
-	lines = append(lines, wrapText(fg(th.Dim), "Ruta de la partida: "+m.opts.SavePath, lw)...)
+	lines = append(lines, wrapStyled(fg(th.Dim), "Ruta de la partida: "+m.opts.SavePath, lw)...)
 	// Lo que sobra, para el historial de LEDGER-7 (la más reciente, arriba).
 	if room := h - len(lines) - 2; room > 0 {
 		hist := ledgerLines(m, lw)
@@ -147,12 +147,12 @@ func ledgerLines(m *Model, w int) []string {
 		switch l.style {
 		case styleNews:
 			st = fg(th.Dim)
-			out = append(out, wrapText(st, "▪ "+l.text, w)...)
+			out = append(out, wrapStyled(st, "▪ "+l.text, w)...)
 			continue
 		case styleDanger:
 			st = fg(th.Bad)
 		}
-		out = append(out, wrapText(st, l.text, w)...)
+		out = append(out, wrapStyled(st, l.text, w)...)
 	}
 	return out
 }

@@ -486,49 +486,36 @@ func itemInfo(m *Model, d engine.ItemDef, w, budget int, title bool) []string {
 	st, _ := engine.Def(d.ID)
 	var blocks [][]string
 	if title {
-		blocks = append(blocks, wrapText(fg(th.Accent).Bold(true), d.Name, w))
+		blocks = append(blocks, wrapStyled(fg(th.Accent).Bold(true), d.Name, w))
 	}
 	stats := fmt.Sprintf("ATQ %s · ESC %s · CASCO %s", num(st.Attack), num(st.Shield), num(st.Hull))
 	if d.Speed > 0 {
 		stats += fmt.Sprintf(" · VEL %s · plasma base %s", speedStr(engine.ShipSpeed(pl, d.ID)), num(d.Fuel))
 	}
-	blocks = append(blocks, wrapText(fg(th.Dim), stats, w))
+	blocks = append(blocks, wrapStyled(fg(th.Dim), stats, w))
 	if d.Drive != "" {
 		drive, _ := engine.Def(d.Drive)
-		blocks = append(blocks, wrapText(fg(th.Dim), fmt.Sprintf("Propulsión: %s nv %d", drive.Name, pl.Research[d.Drive]), w))
+		blocks = append(blocks, wrapStyled(fg(th.Dim), fmt.Sprintf("Propulsión: %s nv %d", drive.Name, pl.Research[d.Drive]), w))
 	}
 	if pur := itemPurposes(d, false); len(pur) > 0 {
-		blocks = append(blocks, wrapText(fg(th.Fg), "Sirve para: "+strings.Join(pur, " · "), w))
+		blocks = append(blocks, wrapStyled(fg(th.Fg), "Sirve para: "+strings.Join(pur, " · "), w))
 	}
-	req := wrapText(fg(th.Dim), "requisitos cumplidos", w)
+	req := wrapStyled(fg(th.Dim), "requisitos cumplidos", w)
 	if miss := engine.Missing(pl, p, d.ID); len(miss) > 0 {
-		req = wrapText(fg(th.Bad), "requiere: "+strings.Join(miss, ", "), w)
+		req = wrapStyled(fg(th.Bad), "requiere: "+strings.Join(miss, ", "), w)
 	}
 	blocks = append(blocks, req)
 	if d.Desc != "" {
-		blocks = append(blocks, wrapText(fg(th.Dim).Italic(true), "“"+d.Desc+"”", w))
+		blocks = append(blocks, wrapStyled(fg(th.Dim).Italic(true), "“"+d.Desc+"”", w))
 	}
 	return fitBlocks(budget, blocks...)
-}
-
-// wrapText parte s en líneas de w celdas por palabras (una palabra más larga que w va
-// sola en su línea) y pone cada línea con st.
-func wrapText(st lipgloss.Style, s string, w int) []string {
-	if w <= 0 {
-		return nil
-	}
-	var out []string
-	for _, l := range strings.Split(lipgloss.NewStyle().Width(w).Render(s), "\n") {
-		out = append(out, st.Render(strings.TrimRight(l, " ")))
-	}
-	return out
 }
 
 // kv pone "clave  valor" en w columnas: la clave en Dim (en la primera línea) y el
 // valor partido en líneas, sangradas bajo la clave.
 func kv(th Theme, k, v string, w int) []string {
 	const keyW = 12
-	lines := wrapText(fg(th.Fg), v, max(w-keyW, 8))
+	lines := wrapStyled(fg(th.Fg), v, max(w-keyW, 8))
 	for i := range lines {
 		if i == 0 {
 			lines[i] = fg(th.Dim).Render(cell(k, keyW-1)) + " " + lines[i]
@@ -579,7 +566,7 @@ func (s *fleetScreen) sendBelow(m *Model, pr sendPlan, w, budget int) []string {
 	th := m.th()
 	blocks := [][]string{{fg(th.Accent2).Bold(true).Render("MANIFIESTO")}}
 	if len(pr.ships) == 0 {
-		blocks = append(blocks, wrapText(fg(th.Dim), "Elija naves: aquí verá el manifiesto, la carga, el combustible y la llegada.", w))
+		blocks = append(blocks, wrapStyled(fg(th.Dim), "Elija naves: aquí verá el manifiesto, la carga, el combustible y la llegada.", w))
 		return fitBlocks(budget, blocks...)
 	}
 	blocks = append(blocks,
@@ -615,7 +602,7 @@ func (s *fleetScreen) flightBelow(m *Model, w, budget int) []string {
 		to += " " + t.Name
 	}
 	blocks := [][]string{
-		wrapText(fg(th.Accent).Bold(true), title, w),
+		wrapStyled(fg(th.Accent).Bold(true), title, w),
 		kv(th, "Ruta", from+" → "+to, w),
 		kv(th, "Naves", shipsSummary(f.Ships), w),
 		kv(th, "Carga", resList(f.Cargo), w),

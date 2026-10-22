@@ -202,7 +202,7 @@ func (s *reportsScreen) summary(m *Model, r engine.Report, w, budget int) []stri
 	if isBattle(r) {
 		text, c := battleOutcome(m, r)
 		return fitBlocks(budget,
-			wrapText(fg(c).Bold(true), text, w),
+			wrapStyled(fg(c).Bold(true), text, w),
 			kv(th, "Rival", battleRival(m, r), w),
 			kv(th, "Fecha", loreDate(r.At)+" · "+r.Coords.String(), w),
 			kv(th, "Botín", resList(r.Res), w))
@@ -216,7 +216,7 @@ func (s *reportsScreen) summary(m *Model, r engine.Report, w, budget int) []stri
 		owner = "—"
 	}
 	blocks := [][]string{
-		wrapText(fg(th.Accent).Bold(true), target+" · dueño "+owner, w),
+		wrapStyled(fg(th.Accent).Bold(true), target+" · dueño "+owner, w),
 		kv(th, "Posición", r.Coords.String()+" · "+loreDate(r.At), w),
 		kv(th, "Campos", fmt.Sprintf("%d · %d °C · detalle %d", r.Fields, r.Temp, r.Detail), w),
 		kv(th, "Recursos", resList(r.Res), w),

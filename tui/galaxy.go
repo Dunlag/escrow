@@ -522,7 +522,7 @@ func (s *galaxyScreen) ficha(m *Model, w, budget int) []string {
 	th := m.th()
 	c := s.coords()
 	p := m.U.PlanetAt(c)
-	blocks := [][]string{wrapText(fg(th.Accent).Bold(true), c.String(), w)}
+	blocks := [][]string{wrapStyled(fg(th.Accent).Bold(true), c.String(), w)}
 	if p == nil {
 		blocks = append(blocks,
 			kv(th, "Dueño", "— libre —", w),
