@@ -4,6 +4,7 @@ package tui
 
 import (
 	"fmt"
+	"github.com/Dunlag/escrow/ai"
 	"image/color"
 	"slices"
 	"strings"
@@ -247,6 +248,7 @@ func (m *Model) tick(t time.Time) {
 // startGame pasa al HUD con el universo dado. Lo llama boot.go.
 func (m *Model) startGame(u *engine.Universe) {
 	m.U, m.phase = u, phaseGame
+	u.Brain = ai.Decide        // las corporaciones juegan (también lo que pasó con el juego cerrado)
 	away := m.now().Sub(u.Now) // tiempo con el juego cerrado
 	m.led.seq = u.NextEvent    // lo anterior ya se comentó en su sesión
 	m.U.Advance(m.now())
