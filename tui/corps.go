@@ -342,7 +342,7 @@ func (s *corpsScreen) ficha(m *Model, row rankRow, w, n int) []string {
 			b = append(b, fg(th.Fg).Italic(true).Render(l))
 		}
 	}
-	b = append(b, "", pointsLine(m, row.pts))
+	b = append(append(b, ""), pointsLines(m, row.pts)...)
 
 	var known []engine.Report
 	nFiliales := len(m.U.PlanetsOf(id))
@@ -412,14 +412,15 @@ func (s *corpsScreen) ficha(m *Model, row rankRow, w, n int) []string {
 	return append(b, reportActions(m, corpKeys(id)))
 }
 
-// pointsLine: los puntos por categoría (Economía, Investigación, Flota y Defensa).
-func pointsLine(m *Model, pt engine.Points) string {
+// pointsLines: los puntos por categoría en dos líneas, para que quepan a 80 columnas.
+func pointsLines(m *Model, pt engine.Points) []string {
 	th := m.th()
 	item := func(label string, v float64) string {
-		return fg(th.Dim).Render(label+" ") + fg(th.Fg).Render(num(v))
+		return fg(th.Dim).Render(cell(label, 14)) + fg(th.Fg).Render(cellR(num(v), 10))
 	}
-	return strings.Join([]string{item("Economía", pt.Economy), item("Investigación", pt.Research),
-		item("Flota", pt.Fleet), item("Defensa", pt.Defense)}, fg(th.Dim).Render(" · "))
+	sep := fg(th.Dim).Render("   ")
+	return []string{item("Economía", pt.Economy) + sep + item("Investigación", pt.Research),
+		item("Flota", pt.Fleet) + sep + item("Defensa", pt.Defense)}
 }
 
 // knownFiliales son las filiales de owner que aparecen en tus informes de espionaje,
