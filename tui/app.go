@@ -303,9 +303,10 @@ func (m *Model) checkSave(wait bool) {
 // startGame pasa al HUD con el universo dado. Lo llama boot.go.
 func (m *Model) startGame(u *engine.Universe) {
 	m.U, m.phase = u, phaseGame
-	u.Brain = ai.Decide        // las corporaciones juegan (también lo que pasó con el juego cerrado)
-	away := m.now().Sub(u.Now) // tiempo con el juego cerrado
-	m.led.seq = u.NextEvent    // lo anterior ya se comentó en su sesión
+	u.Brain = ai.Decide          // las corporaciones juegan (también lo que pasó con el juego cerrado)
+	away := m.now().Sub(u.Now)   // tiempo con el juego cerrado
+	m.led.seq = u.NextEvent      // lo anterior ya se comentó en su sesión
+	m.led.guide = currentStep(m) // los pasos ya cumplidos no se anuncian
 	m.U.Advance(m.now())
 	m.lastAdvance, m.lastSave = m.now(), m.now()
 	m.led.prev = m.snap()

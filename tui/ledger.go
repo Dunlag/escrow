@@ -48,7 +48,13 @@ type ledger struct {
 	prev  snapshot
 	idle  int // segundos seguidos sin construir
 	seq   int // último evento del motor ya comentado
+
+	guide  int       // primer paso de OBJETIVOS que LEDGER-7 aún no ha comentado (guide.go)
+	warned time.Time // último aviso de déficit de Red
 }
+
+// deficitEvery es cada cuánto repite LEDGER-7 el aviso mientras dure el déficit.
+const deficitEvery = 5 * time.Minute
 
 type snapshot struct {
 	build, lab string // nombre de lo que está en cola ("" = nada)
@@ -89,7 +95,8 @@ func (m *Model) observe() {
 	if prev.lab != "" && cur.lab == "" {
 		m.sayKind("research_done", prev.lab)
 	}
-	if cur.deficit && !prev.deficit {
+	if cur.deficit && (!prev.deficit || m.now().Sub(m.led.warned) >= deficitEvery) {
+		m.led.warned = m.now()
 		m.sayKind("grid_negative", "")
 	}
 	for i := range cur.full {
@@ -105,6 +112,7 @@ func (m *Model) observe() {
 	} else {
 		m.led.idle = 0
 	}
+	m.announceSteps()
 }
 
 // welcomeBack resume el progreso offline al continuar una partida.
