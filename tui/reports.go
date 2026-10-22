@@ -187,7 +187,51 @@ func (s *reportsScreen) view(m *Model, w, h int) string {
 	if isBattle(r) {
 		scene, label = battleScene(r, s.rep.at(m, len(r.Battle.Rounds)-1))
 	}
-	return withViewer(m, &s.art, strings.Join(b, "\n"), scene, label, w, h)
+	_, vw := splitViewer(w)
+	var below []string
+	if budget := h - min(h, vw/2); budget >= 4 && vw > 0 {
+		below = s.summary(m, r, vw, budget)
+	}
+	return withViewerPanel(m, &s.art, strings.Join(b, "\n"), scene, label, below, w, h)
+}
+
+// summary es el resumen del informe elegido bajo el visor: objetivo, dueño, recursos,
+// pecios y flota; en un combate, el resultado y el rival. Como mucho budget líneas.
+func (s *reportsScreen) summary(m *Model, r engine.Report, w, budget int) []string {
+	th := m.th()
+	if isBattle(r) {
+		text, c := battleOutcome(m, r)
+		return fitBlocks(budget,
+			wrapText(fg(c).Bold(true), text, w),
+			kv(th, "Rival", battleRival(m, r), w),
+			kv(th, "Fecha", loreDate(r.At)+" · "+r.Coords.String(), w),
+			kv(th, "Botín", resList(r.Res), w))
+	}
+	target := r.Target
+	if target == "" {
+		target = "posición vacía"
+	}
+	owner := r.Owner
+	if owner == "" {
+		owner = "—"
+	}
+	blocks := [][]string{
+		wrapText(fg(th.Accent).Bold(true), target+" · dueño "+owner, w),
+		kv(th, "Posición", r.Coords.String()+" · "+loreDate(r.At), w),
+		kv(th, "Campos", fmt.Sprintf("%d · %d °C · detalle %d", r.Fields, r.Temp, r.Detail), w),
+		kv(th, "Recursos", resList(r.Res), w),
+	}
+	if sumRes(r.Debris) > 0 {
+		blocks = append(blocks, kv(th, "Pecios", resList(r.Debris), w))
+	}
+	if r.Ships != nil {
+		fleet := shipsSummary(r.Ships)
+		if fleet == "" {
+			fleet = "ninguna"
+		}
+		blocks = append(blocks, kv(th, "Flota", fleet, w))
+	}
+	return fitBlocks(budget, blocks...)
 }
 
 // row dibuja una fila de la lista: fecha, posición, objetivo y dueño.

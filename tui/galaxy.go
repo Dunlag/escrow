@@ -501,7 +501,7 @@ func (s *galaxyScreen) view(m *Model, w, h int) string {
 	if w <= 0 || h <= 0 {
 		return ""
 	}
-	lw, _ := splitViewer(w)
+	lw, vw := splitViewer(w)
 	v := s.compose(m, lw, h)
 	body := strings.Join(v.lines, "\n")
 	home := 0
@@ -509,5 +509,52 @@ func (s *galaxyScreen) view(m *Model, w, h int) string {
 		home = p.Coords.S
 	}
 	label := fmt.Sprintf("run.galaxia(%d:%d)", s.g, s.s)
-	return withViewer(m, &s.art, body, art.Galaxy(s.g, s.s, home), label, w, h)
+	var below []string
+	if budget := h - min(h, vw/2); budget >= 4 {
+		below = s.ficha(m, vw, budget)
+	}
+	return withViewerPanel(m, &s.art, body, art.Galaxy(s.g, s.s, home), label, below, w, h)
+}
+
+// ficha es el panel bajo el visor: la posición elegida, con su dueño, campos,
+// temperatura, escombros y si hay informe de ella. Como mucho budget líneas.
+func (s *galaxyScreen) ficha(m *Model, w, budget int) []string {
+	th := m.th()
+	c := s.coords()
+	p := m.U.PlanetAt(c)
+	blocks := [][]string{wrapText(fg(th.Accent).Bold(true), c.String(), w)}
+	if p == nil {
+		blocks = append(blocks,
+			kv(th, "Dueño", "— libre —", w),
+			kv(th, "Campos", "? · temperatura ?", w),
+			kv(th, "Acción", "pulse c para colonizarla (hace falta una Colonizadora)", w))
+	} else {
+		owner := p.Owner
+		if o := m.U.Player(p.Owner); o != nil {
+			owner = o.Name
+		}
+		blocks = append(blocks,
+			kv(th, "Filial", p.Name, w),
+			kv(th, "Dueño", owner, w),
+			kv(th, "Campos", fmt.Sprintf("%d · temperatura %d °C", p.Fields, p.Temp), w))
+	}
+	if d, ok := m.U.Debris[c]; ok {
+		blocks = append(blocks, kv(th, "Escombros", resList(d), w))
+	} else {
+		blocks = append(blocks, kv(th, "Escombros", "ninguno", w))
+	}
+	informe := kv(th, "Informe", "ninguno: envíe un satélite espía (e) para averiguarlo", w)
+	reps := m.U.Player(PlayerID).Reports
+	for i := len(reps) - 1; i >= 0; i-- {
+		if r := reps[i]; r.Coords == c {
+			who := "vacía"
+			if r.Target != "" {
+				who = r.Target
+			}
+			informe = kv(th, "Informe", "del "+loreDate(r.At)+" · "+who+" · campos "+fmt.Sprint(r.Fields), w)
+			break
+		}
+	}
+	blocks = append(blocks, informe)
+	return fitBlocks(budget, blocks...)
 }
