@@ -82,7 +82,7 @@ func TestMarketTradeMovesResources(t *testing.T) {
 	if f.amt != 0 {
 		t.Fatalf("la cantidad no vuelve a 0: %v", f.amt)
 	}
-	if last := m.led.lines[len(m.led.lines)-1]; !strings.Contains(last, "confirma el cambio") {
+	if last := m.led.lines[len(m.led.lines)-1].text; !strings.Contains(last, "confirma el cambio") {
 		t.Fatalf("sin frase de confirmación: %q", last)
 	}
 }
@@ -136,7 +136,7 @@ func TestMarketEmbargoRejects(t *testing.T) {
 	if p.Res != before {
 		t.Fatalf("con embargo cambió: %v → %v", before, p.Res)
 	}
-	if last := m.led.lines[len(m.led.lines)-1]; !strings.Contains(last, "no comercia") {
+	if last := m.led.lines[len(m.led.lines)-1].text; !strings.Contains(last, "no comercia") {
 		t.Fatalf("no avisa del embargo: %q", last)
 	}
 	if s := ansi.Strip(m.screens[m.cur].view(m, inner(m).w, inner(m).h)); !strings.Contains(s, "EMBARGO") {
