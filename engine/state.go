@@ -7,7 +7,7 @@ import (
 
 // SaveVersion cambia cuando el formato del universo deja de ser compatible. Una
 // partida guardada con otra versión no se puede continuar.
-const SaveVersion = 4
+const SaveVersion = 5
 
 // Universe es el estado completo de una partida. Es serializable y determinista.
 type Universe struct {
@@ -23,8 +23,14 @@ type Universe struct {
 	Fleets      []*Fleet             `json:"fleets,omitempty"`
 	NextFleet   int                  `json:"next_fleet"`
 	NextEvent   int                  `json:"next_event"`
-	NextRaid    time.Time            `json:"next_raid"` // próxima incursión de drones de la ACU
-	Raids       int                  `json:"raids"`     // incursiones lanzadas (semilla de la siguiente)
+	NextRaid    time.Time            `json:"next_raid"`  // próxima incursión de drones de la ACU
+	Raids       int                  `json:"raids"`      // incursiones lanzadas (semilla de la siguiente)
+	NextThink   time.Time            `json:"next_think"` // próximo turno de las corporaciones
+	Thinks      int                  `json:"thinks"`     // turnos jugados (semilla de la IA)
+
+	// Brain decide los comandos de una corporación en su turno. Lo pone quien
+	// carga la partida (ai.Decide); con nil las corporaciones no hacen nada.
+	Brain func(u *Universe, pl *Player) []Command `json:"-"`
 }
 
 // Player es una franquicia (del jugador o de una corporación rival).
@@ -35,6 +41,10 @@ type Player struct {
 	Lab      *Job           `json:"lab,omitempty"` // investigación en curso
 	Reports  []Report       `json:"reports,omitempty"`
 	Events   []Event        `json:"events,omitempty"`
+
+	Charter   int                `json:"charter,omitempty"`   // filiales extra de la concesión (corporaciones)
+	Hostility map[string]float64 `json:"hostility,omitempty"` // corporaciones: rencor hacia cada franquicia (0-100)
+	Score     []float64          `json:"score,omitempty"`     // puntos al final de cada día de juego (los 7 últimos)
 }
 
 // Planet es una filial.
@@ -78,6 +88,7 @@ func NewUniverse(seed int64, speed float64, now time.Time) *Universe {
 	u := &Universe{Version: SaveVersion, Seed: seed, Speed: speed, Now: now, Debris: map[Coords]Resources{}}
 	u.generate()
 	u.NextRaid = now.Add(u.raidInterval(raidRNG(seed, ^uint64(0))))
+	u.NextThink = now.Add(u.thinkInterval())
 	return u
 }
 

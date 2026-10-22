@@ -56,6 +56,23 @@ type Balance struct {
 	NPCShips        []ItemDef `json:"npc_ships"` // no se construyen: drones de la ACU
 	Defenses        []ItemDef `json:"defenses"`
 	Galaxy          GalaxyDef `json:"galaxy"`
+
+	NovicePoints float64                `json:"novice_points"` // por debajo, las corporaciones no atacan
+	Corps        map[string]CorpProfile `json:"corps"`
+}
+
+// CorpProfile es el carácter de una corporación rival: cómo reparte el
+// presupuesto, cuánto ataca y coloniza, y qué investiga y construye.
+type CorpProfile struct {
+	Economy    float64  `json:"economy"` // pesos del presupuesto (suman 1)
+	Fleet      float64  `json:"fleet"`
+	Defense    float64  `json:"defense"`
+	Aggression float64  `json:"aggression"` // probabilidad de buscar objetivo en cada turno
+	Expansion  float64  `json:"expansion"`  // probabilidad de colonizar si hay licencia
+	Hostility  float64  `json:"hostility"`  // rencor de partida hacia cualquiera (0-100)
+	Research   []string `json:"research"`   // orden de investigación
+	Ships      []string `json:"ships"`      // naves de guerra preferidas
+	Defenses   []string `json:"defenses"`
 }
 
 //go:embed data/balance.json

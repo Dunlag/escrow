@@ -16,6 +16,7 @@ const (
 	CmdBuildShips     = "build_ships"
 	CmdSendFleet      = "send_fleet"
 	CmdCancelFleet    = "cancel_fleet"
+	CmdTrade          = "trade"
 )
 
 // Command es la única forma de cambiar el universo. Se puede serializar, así que
@@ -33,6 +34,10 @@ type Command struct {
 	Cargo   Resources      `json:"cargo,omitempty"`   // send_fleet: carga
 	Speed   int            `json:"speed,omitempty"`   // send_fleet: % de velocidad (10-100)
 	Fleet   int            `json:"fleet,omitempty"`   // cancel_fleet: id de la flota
+
+	Give   int     `json:"give,omitempty"`   // trade: recurso que se entrega
+	Get    int     `json:"get,omitempty"`    // trade: recurso que se recibe
+	Amount float64 `json:"amount,omitempty"` // trade: cantidad entregada
 }
 
 // Errores que la UI puede mostrar tal cual.
@@ -47,6 +52,11 @@ var (
 // Apply avanza el universo hasta now y ejecuta el comando.
 func (u *Universe) Apply(c Command, now time.Time) error {
 	u.Advance(now)
+	return u.exec(c)
+}
+
+// exec ejecuta el comando en u.Now. Lo usan Apply y los turnos de la IA.
+func (u *Universe) exec(c Command) error {
 	pl, p := u.Player(c.Player), u.Planet(c.Planet)
 	if pl == nil || p == nil || p.Owner != pl.ID {
 		return ErrNotOwner
@@ -100,6 +110,8 @@ func (u *Universe) Apply(c Command, now time.Time) error {
 		return u.sendFleet(pl, p, c)
 	case CmdCancelFleet:
 		return u.cancelFleet(pl, c.Fleet)
+	case CmdTrade:
+		return u.trade(pl, p, c)
 	default:
 		return fmt.Errorf("comando desconocido: %q", c.Kind)
 	}

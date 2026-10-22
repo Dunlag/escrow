@@ -60,6 +60,9 @@ func (u *Universe) nextEvent() (time.Time, func()) {
 	if !u.NextRaid.IsZero() {
 		consider(u.NextRaid, u.raid)
 	}
+	if !u.NextThink.IsZero() {
+		consider(u.NextThink, u.think)
+	}
 	return best, do
 }
 

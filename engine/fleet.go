@@ -93,7 +93,7 @@ type Report struct {
 
 // sortedKeys recorre un mapa en orden fijo. Sumar floats en el orden aleatorio de
 // un map de Go daría resultados distintos en el último bit: adiós determinismo.
-func sortedKeys(m map[string]int) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -150,9 +150,11 @@ func CargoCapacity(ships map[string]int) float64 {
 }
 
 // MaxPlanets es cuántas filiales permiten las licencias del jugador.
-func MaxPlanets(pl *Player) int { return 1 + pl.Research["licenses"] }
+func MaxPlanets(pl *Player) int { return 1 + pl.Research["licenses"] + pl.Charter }
 
-// usedFields es la suma de niveles de edificio de la filial.
+// UsedFields es la suma de niveles de edificio de la filial.
+func UsedFields(p *Planet) int { return usedFields(p) }
+
 func usedFields(p *Planet) int {
 	n := 0
 	for _, l := range p.Buildings {
@@ -289,6 +291,9 @@ func (u *Universe) sendFleet(pl *Player, p *Planet, c Command) error {
 		ID: u.NextFleet, Owner: pl.ID, Origin: p.ID, From: p.Coords, To: c.To, Mission: c.Mission,
 		Ships: ships, Cargo: c.Cargo, Depart: u.Now, Arrive: u.Now.Add(dur), Return: u.Now.Add(2 * dur),
 	})
+	if c.Mission == MissionAttack {
+		u.emit(u.Player(target.Owner), u.Now, EvAttackIncoming, c.To, pl.Name)
+	}
 	return nil
 }
 
@@ -336,6 +341,14 @@ func (u *Universe) arrive(f *Fleet) {
 				delete(f.Ships, "colony_ship") // la colonizadora se desmonta para fundar la filial
 			}
 			u.emit(pl, t, EvColonized, f.To, name)
+			for _, o := range u.Planets { // colonizar en su sistema molesta a quien ya está
+				if o.Coords.G == f.To.G && o.Coords.S == f.To.S {
+					u.provoke(o.Owner, f.Owner, 10)
+				}
+			}
+			if IsCorp(f.Owner) {
+				u.news(t, EvNewsColony, f.To, pl.Name)
+			}
 			if len(f.Ships) == 0 {
 				u.removeFleet(f)
 			}
@@ -359,6 +372,10 @@ func (u *Universe) arrive(f *Fleet) {
 		r := u.spy(pl, f)
 		addReport(pl, r)
 		u.emit(pl, t, EvReport, f.To, r.Target)
+		if target != nil {
+			u.emit(u.Player(target.Owner), t, EvSpied, f.To, pl.Name)
+			u.provoke(target.Owner, f.Owner, 5)
+		}
 		u.counterSpy(f, target)
 	case MissionAttack:
 		u.attack(f, target)
