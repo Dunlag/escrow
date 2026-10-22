@@ -97,7 +97,7 @@ var buildWeight = map[string]float64{
 }
 
 func (b *brain) nextBuilding(p *engine.Planet) string {
-	if prod, cons := engine.Energy(p); cons >= prod {
+	if prod, cons := b.u.Energy(p); cons >= prod {
 		return "grid_plant"
 	}
 	capa := engine.Capacity(p)

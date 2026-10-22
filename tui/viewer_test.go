@@ -55,14 +55,3 @@ func TestViewerSwapCollapses(t *testing.T) {
 		t.Fatal("la transición no termina en el modelo nuevo")
 	}
 }
-
-// BenchmarkFrame mide un fotograma completo (tick + View) del RESUMEN a 160×45:
-// lo que hace el juego 30 veces por segundo.
-func BenchmarkFrame(b *testing.B) {
-	m, clock := game(&testing.T{})
-	m.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
-	for b.Loop() {
-		m.Update(tickMsg(*clock))
-		_ = m.View()
-	}
-}

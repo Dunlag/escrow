@@ -23,15 +23,17 @@ func boot(t *testing.T, save, calm bool) (*Model, *engine.Universe) {
 	}
 	m := New(Options{Universe: u, SavePath: filepath.Join(t.TempDir(), "p.json.gz"), Speed: 1, Config: Config{Calm: calm}})
 	m.now = func() time.Time { return t0 }
+	t.Cleanup(func() { m.checkSave(true) })
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return m, u
 }
 
-// finish deja correr la animación hasta el final, fotograma a fotograma.
+// finish deja correr el arranque hasta el final (los ticks valen 1/fps de segundo).
 func finish(m *Model) {
-	for i := 0; i <= bootEnd; i++ {
+	for i := 0; i <= 10*bootEnd && !m.bootDone(); i++ {
 		m.Update(tickMsg(t0))
 	}
+	m.Update(tickMsg(t0))
 }
 
 func TestBootNoSaveHasNoContinue(t *testing.T) {
