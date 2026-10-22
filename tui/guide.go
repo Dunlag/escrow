@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Dunlag/escrow/engine"
 )
@@ -199,12 +198,6 @@ func historyLine(th Theme, l tickerLine, w int) []string {
 		out = append(out, head+txt.Render(part))
 	}
 	return out
-}
-
-// wrapText parte s en líneas de como mucho w celdas, sin cortar palabras salvo que
-// una sola no quepa.
-func wrapText(s string, w int) []string {
-	return strings.Split(ansi.Wrap(s, max(w, 1), ""), "\n")
 }
 
 // deficitLine es el aviso de Red de RESUMEN: cuánta producción se pierde por el déficit.

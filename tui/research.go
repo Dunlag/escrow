@@ -82,7 +82,7 @@ func researchExtra(m *Model, lw int) []string {
 		b = append(b, fg(th.Dim).Render("Sin investigación en curso."))
 	}
 	if pl.Research["grid_tech"] == 0 {
-		b = append(b, wrapStyled(fg(th.Accent), "Consejo: empieza por la Tecnología de la Red; sin ella la Red se queda corta.", lw)...)
+		b = append(b, wrapStyled(fg(th.Accent), "Consejo: la Red la da el Nodo de la Red (ACTIVOS); la Tecnología de la Red la amplía un 5 % por nivel.", lw)...)
 	}
 	b = append(b, "", fg(th.Accent2).Bold(true).Render("EFECTOS VIGENTES"))
 	for _, d := range engine.Data.Research {
