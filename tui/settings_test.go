@@ -69,6 +69,7 @@ func TestSettingsSaveNowWritesGame(t *testing.T) {
 	m := settings(t)
 	m.Update(key("j"))
 	m.Update(key("j"))
+	m.Update(key("j"))
 	m.Update(key("enter"))
 	if !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "archivada") {
 		t.Fatalf("LEDGER-7 no confirma: %q", m.led.lines)

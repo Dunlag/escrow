@@ -67,7 +67,7 @@ type fleetScreen struct {
 	art    viewer
 }
 
-type yardForm struct{ cur, count int } // nave enfocada en el astillero y cuántas construir
+type yardForm struct{ cur, count, top int } // nave enfocada en el astillero, cuántas construir y la primera de la lista que se ve
 
 type sendForm struct {
 	focus   int // campo enfocado (ver fieldAt)
@@ -136,12 +136,37 @@ func (s *fleetScreen) view(m *Model, w, h int) string {
 	}
 	s.sync(m)
 	lw, vw, sc, label := s.split(m, w)
-	lines := append([]string{s.tabs(m)}, s.body(m, lw, h-1)...)
-	view := strings.Join(fit(lines, lw, h), "\n")
+	below := s.below(m, w, h) // nil si no hay visor o no caben las filas del panel
+	lines := append([]string{s.tabs(m)}, s.body(m, lw, h-1, below != nil)...)
+	body := strings.Join(fit(lines, lw, h), "\n")
 	if vw == 0 {
-		return view
+		return body
 	}
-	return joinCols(view, lw, s.art.view(m, sc, vw, h, label), h)
+	return withViewerPanel(m, &s.art, body, sc, label, below, w, h)
+}
+
+// panelOn dice si el panel de datos cabe bajo el visor en un panel de w×h (ver
+// withViewerPanel): con visor y al menos 4 filas libres.
+func (s *fleetScreen) panelOn(m *Model, w, h int) bool {
+	_, vw, _, _ := s.split(m, w)
+	return vw > 0 && h-min(h, vw/2) >= 4
+}
+
+// below es el panel de datos bajo el visor: la ficha de lo elegido en la sección
+// (nave, defensa, manifiesto o flota). nil si no hay panel.
+func (s *fleetScreen) below(m *Model, w, h int) []string {
+	if !s.panelOn(m, w, h) {
+		return nil
+	}
+	_, vw, _, _ := s.split(m, w)
+	budget := h - min(h, vw/2)
+	switch s.sec {
+	case secYard, secDefense:
+		return itemInfo(m, s.buySel(), vw, budget, true)
+	case secSend:
+		return s.sendBelow(m, s.plan(m), vw, budget)
+	}
+	return s.flightBelow(m, vw, budget)
 }
 
 // sync prepara el formulario la primera vez y consume el borrador que deja GALAXIA.
@@ -202,11 +227,12 @@ func (s *fleetScreen) scene(m *Model) (art.Scene, string, bool) {
 	return art.Ship(id), fmt.Sprintf("run.%s(x%d)", id, f.Ships[id]), true
 }
 
-// body dibuja la sección activa en w×h (sin la barra de pestañas).
-func (s *fleetScreen) body(m *Model, w, h int) []string {
+// body dibuja la sección activa en w×h (sin la barra de pestañas). Con panel, la ficha
+// de lo elegido va bajo el visor y no se repite aquí.
+func (s *fleetScreen) body(m *Model, w, h int, panel bool) []string {
 	switch s.sec {
 	case secYard, secDefense:
-		return s.buyBody(m, w, h)
+		return s.buyBody(m, w, h, panel)
 	case secSend:
 		return s.sendBody(m, w, h)
 	}
@@ -275,17 +301,59 @@ func isDefenseName(name string) bool {
 	return false
 }
 
-// buyBody dibuja ASTILLERO o DEFENSA: la cola (compartida, p.Yard), la cantidad, una
-// fila por ítem y, debajo, la descripción y el historial.
-func (s *fleetScreen) buyBody(m *Model, w, h int) []string {
+// buyChrome son las líneas fijas de ASTILLERO y DEFENSA antes de la lista: la cola (2),
+// la cantidad (1) y la cabecera de la tabla (1).
+const buyChrome = 4
+
+// buySel es el ítem enfocado en la sección de compra activa.
+func (s *fleetScreen) buySel() engine.ItemDef {
+	items := buyItems(s.sec)
+	return items[clampi(s.buyForm().cur, 0, len(items)-1)]
+}
+
+// buyRowH son las líneas de cada ítem de la lista: con panel, tres (la tercera dice para
+// qué sirve, y así la columna se llena); sin él, dos (la ficha va debajo de la lista).
+func buyRowH(panel bool) int {
+	if panel {
+		return 3
+	}
+	return 2
+}
+
+// buyLayout dice cuántos ítems caben en la lista de un cuerpo de w×h y qué ficha va en
+// la columna debajo de ella. Con panel, la ficha va bajo el visor; sin él, en la columna,
+// con sitio para dos ítems como mínimo.
+func (s *fleetScreen) buyLayout(m *Model, w, h int, panel bool) (vis int, info []string) {
+	room := h - buyChrome - 1 // la última línea son las teclas
+	if !panel {
+		info = itemInfo(m, s.buySel(), w, max(room-2*buyRowH(false), 0), false)
+		room -= len(info)
+	}
+	return max(room/buyRowH(panel), 1), info
+}
+
+// buyVis son las filas de la lista que caben en la pantalla actual (para el cursor y el ratón).
+func (s *fleetScreen) buyVis(m *Model) int {
+	_, _, panel, _ := layout(m.w, m.h)
+	in := panel.inner()
+	lw, _, _, _ := s.split(m, in.w)
+	vis, _ := s.buyLayout(m, lw, in.h-1, s.panelOn(m, in.w, in.h))
+	return vis
+}
+
+// buyBody dibuja ASTILLERO o DEFENSA: la cola (compartida, p.Yard), la cantidad, la lista
+// (con scroll, para que el cursor siempre se vea), las teclas y, si no hay panel, la
+// ficha del ítem elegido. El historial ocupa lo que sobre.
+func (s *fleetScreen) buyBody(m *Model, w, h int, panel bool) []string {
 	th := m.th()
 	p := m.Planet()
-	pl := m.U.Player(PlayerID)
 	def := s.sec == secDefense
 	items := buyItems(s.sec)
 	y := s.buyForm()
 	y.cur = clampi(y.cur, 0, len(items)-1)
 	sel := items[y.cur]
+	vis, info := s.buyLayout(m, w, h, panel)
+	y.top = scrollTop(y.cur, y.top, len(items), vis)
 
 	cola, idle := "COLA", "COLA · astillero libre: ninguna nave en cola"
 	if def {
@@ -310,25 +378,11 @@ func (s *fleetScreen) buyBody(m *Model, w, h int) []string {
 		dur(unit*time.Duration(y.count))))
 
 	top = append(top, fg(th.Dim).Render(s.buyHead(w)))
-	for i, d := range items {
-		top = append(top, s.buyRow(m, i == y.cur, d, w)...)
+	for i := y.top; i < min(y.top+vis, len(items)); i++ {
+		top = append(top, s.buyRow(m, i == y.cur, items[i], w, panel)...)
 	}
-	top = append(top, fg(th.Dim).Render("↵ construir · ↑↓ elegir · 0-9 +/- cantidad · esc libera"), "")
-
-	top = append(top, fg(th.Accent).Bold(true).Render(sel.Name))
-	if sel.Desc != "" {
-		top = append(top, fg(th.Dim).Italic(true).Render("“"+sel.Desc+"”"))
-	}
-	st, _ := engine.Def(sel.ID)
-	if def || w < wideShipW {
-		top = append(top, fg(th.Dim).Render(fmt.Sprintf("Ataque %s · escudo %s · casco %s",
-			num(st.Attack), num(st.Shield), num(st.Hull))))
-	}
-	if !def {
-		drive, _ := engine.Def(sel.Drive)
-		top = append(top, fg(th.Dim).Render(fmt.Sprintf("Velocidad base %s · carga %s · plasma base %s · propulsión %s nv %d",
-			speedStr(sel.Speed), num(sel.Cargo), num(sel.Fuel), drive.Name, pl.Research[sel.Drive])))
-	}
+	top = append(top, fg(th.Dim).Render("↵ construir · ↑↓ elegir · 0-9 +/- cantidad · esc libera"))
+	top = append(top, info...)
 
 	title, built := "HISTORIAL DEL ASTILLERO", func(name string) bool { return !isDefenseName(name) }
 	if def {
@@ -353,9 +407,9 @@ func (s *fleetScreen) buyHead(w int) string {
 	return head
 }
 
-// buyRow son las dos líneas de un ítem: la fila (cuántos hay, stats y tiempo) y el
-// coste con los requisitos.
-func (s *fleetScreen) buyRow(m *Model, sel bool, d engine.ItemDef, w int) []string {
+// buyRow son las líneas de un ítem: la fila (cuántos hay, stats y tiempo), el coste con
+// si cumple los requisitos y, con panel, para qué sirve.
+func (s *fleetScreen) buyRow(m *Model, sel bool, d engine.ItemDef, w int, panel bool) []string {
 	th := m.th()
 	p, pl := m.Planet(), m.U.Player(PlayerID)
 	cur, name := "  ", fg(th.Fg)
@@ -377,14 +431,200 @@ func (s *fleetScreen) buyRow(m *Model, sel bool, d engine.ItemDef, w int) []stri
 			row += " " + cell(num(st.Attack), 7) + " " + cell(num(st.Shield), 7) + " " + num(st.Hull)
 		}
 	}
-	req := fg(th.Dim).Render("requisitos cumplidos")
-	if miss := engine.Missing(pl, p, d.ID); len(miss) > 0 {
-		req = fg(th.Bad).Render("requiere: " + strings.Join(miss, ", "))
+	// La segunda línea es corta: lo que pide cada ítem va completo en la ficha.
+	req := fg(th.Good).Render("✓ listo")
+	if len(engine.Missing(pl, p, d.ID)) > 0 {
+		req = fg(th.Bad).Render("✗ faltan requisitos")
 	}
 	if d.Max > 0 {
 		req = fg(th.Accent2).Render(fmt.Sprintf("máx. %d · ", d.Max)) + req
 	}
-	return []string{row, "    " + costStr(th, engine.Cost(d.ID, 1), p.Res) + "  " + req}
+	out := []string{row, "    " + costStr(th, engine.Cost(d.ID, 1), p.Res) + "  " + req}
+	if panel {
+		use := "—"
+		if pur := itemPurposes(d, true); len(pur) > 0 {
+			use = strings.Join(pur, " · ")
+		}
+		out = append(out, "    "+fg(th.Dim).Render(use))
+	}
+	return out
+}
+
+// itemPurposes dice para qué sirve un ítem, a partir de sus datos. Compacto (para la
+// lista): el fuego rápido cuenta los objetivos en vez de nombrarlos.
+func itemPurposes(d engine.ItemDef, compact bool) []string {
+	var out []string
+	switch ids := byName(d.Rapidfire); {
+	case len(ids) == 1 && !compact:
+		out = append(out, fmt.Sprintf("fuego rápido contra %s (×%d)", defName(ids[0]), d.Rapidfire[ids[0]]))
+	case len(ids) == 1:
+		out = append(out, "fuego rápido contra "+defName(ids[0]))
+	case len(ids) > 1 && compact:
+		out = append(out, fmt.Sprintf("fuego rápido contra %d tipos", len(ids)))
+	case len(ids) > 1:
+		var targets []string
+		for _, id := range ids {
+			targets = append(targets, fmt.Sprintf("%s (×%d)", defName(id), d.Rapidfire[id]))
+		}
+		out = append(out, "fuego rápido contra "+strings.Join(targets, ", "))
+	}
+	if d.Cargo > 0 {
+		out = append(out, "carga "+num(d.Cargo))
+	}
+	if d.Max > 0 {
+		out = append(out, fmt.Sprintf("máx. %d por filial", d.Max))
+	}
+	return out
+}
+
+// itemInfo es la ficha de un ítem en w columnas, como mucho budget líneas: stats,
+// propulsión, para qué sirve, requisitos y la descripción. Cada bloque se parte en
+// líneas; un bloque que no cabe entero se deja fuera, para que ningún texto acabe cortado.
+func itemInfo(m *Model, d engine.ItemDef, w, budget int, title bool) []string {
+	th := m.th()
+	p, pl := m.Planet(), m.U.Player(PlayerID)
+	st, _ := engine.Def(d.ID)
+	var blocks [][]string
+	if title {
+		blocks = append(blocks, wrapText(fg(th.Accent).Bold(true), d.Name, w))
+	}
+	stats := fmt.Sprintf("ATQ %s · ESC %s · CASCO %s", num(st.Attack), num(st.Shield), num(st.Hull))
+	if d.Speed > 0 {
+		stats += fmt.Sprintf(" · VEL %s · plasma base %s", speedStr(engine.ShipSpeed(pl, d.ID)), num(d.Fuel))
+	}
+	blocks = append(blocks, wrapText(fg(th.Dim), stats, w))
+	if d.Drive != "" {
+		drive, _ := engine.Def(d.Drive)
+		blocks = append(blocks, wrapText(fg(th.Dim), fmt.Sprintf("Propulsión: %s nv %d", drive.Name, pl.Research[d.Drive]), w))
+	}
+	if pur := itemPurposes(d, false); len(pur) > 0 {
+		blocks = append(blocks, wrapText(fg(th.Fg), "Sirve para: "+strings.Join(pur, " · "), w))
+	}
+	req := wrapText(fg(th.Dim), "requisitos cumplidos", w)
+	if miss := engine.Missing(pl, p, d.ID); len(miss) > 0 {
+		req = wrapText(fg(th.Bad), "requiere: "+strings.Join(miss, ", "), w)
+	}
+	blocks = append(blocks, req)
+	if d.Desc != "" {
+		blocks = append(blocks, wrapText(fg(th.Dim).Italic(true), "“"+d.Desc+"”", w))
+	}
+	return fitBlocks(budget, blocks...)
+}
+
+// wrapText parte s en líneas de w celdas por palabras (una palabra más larga que w va
+// sola en su línea) y pone cada línea con st.
+func wrapText(st lipgloss.Style, s string, w int) []string {
+	if w <= 0 {
+		return nil
+	}
+	var out []string
+	for _, l := range strings.Split(lipgloss.NewStyle().Width(w).Render(s), "\n") {
+		out = append(out, st.Render(strings.TrimRight(l, " ")))
+	}
+	return out
+}
+
+// kv pone "clave  valor" en w columnas: la clave en Dim (en la primera línea) y el
+// valor partido en líneas, sangradas bajo la clave.
+func kv(th Theme, k, v string, w int) []string {
+	const keyW = 12
+	lines := wrapText(fg(th.Fg), v, max(w-keyW, 8))
+	for i := range lines {
+		if i == 0 {
+			lines[i] = fg(th.Dim).Render(cell(k, keyW-1)) + " " + lines[i]
+		} else {
+			lines[i] = strings.Repeat(" ", keyW) + lines[i]
+		}
+	}
+	return lines
+}
+
+// fitBlocks une los bloques mientras quepan en n líneas. El primero que no cabe entero
+// corta la lista: así ningún texto queda partido por la mitad.
+func fitBlocks(n int, blocks ...[]string) []string {
+	var out []string
+	for _, b := range blocks {
+		if len(out)+len(b) > n {
+			break
+		}
+		out = append(out, b...)
+	}
+	return out
+}
+
+// scrollTop devuelve la primera fila de una lista de n elementos, con rows filas
+// visibles, que deja cur a la vista partiendo de top.
+func scrollTop(cur, top, n, rows int) int {
+	top = min(top, max(n-rows, 0))
+	if cur < top {
+		top = cur
+	}
+	if cur >= top+rows {
+		top = cur - rows + 1
+	}
+	return clampi(top, 0, max(n-rows, 0))
+}
+
+// resList pone los recursos con su abreviatura: "FE 1.000 · SQ 0 · PL 0".
+func resList(r engine.Resources) string {
+	var parts []string
+	for i, v := range r {
+		parts = append(parts, resAbbr[i]+" "+num(v))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// sendBelow es el manifiesto de ENVIAR bajo el visor: destino, naves, carga, combustible y llegada.
+func (s *fleetScreen) sendBelow(m *Model, pr sendPlan, w, budget int) []string {
+	th := m.th()
+	blocks := [][]string{{fg(th.Accent2).Bold(true).Render("MANIFIESTO")}}
+	if len(pr.ships) == 0 {
+		blocks = append(blocks, wrapText(fg(th.Dim), "Elija naves: aquí verá el manifiesto, la carga, el combustible y la llegada.", w))
+		return fitBlocks(budget, blocks...)
+	}
+	blocks = append(blocks,
+		kv(th, "Destino", s.send.to.String()+" · "+missionNames[pr.mission], w),
+		kv(th, "Naves", shipsSummary(pr.ships), w),
+		kv(th, "Carga", resList(s.send.cargo), w),
+		kv(th, "Combustible", num(pr.fuel)+" PL, se paga al salir", w),
+		kv(th, "Llegada", loreDate(m.U.Now.Add(pr.dur))+" · vuelta "+loreDate(m.U.Now.Add(2*pr.dur)), w))
+	return fitBlocks(budget, blocks...)
+}
+
+// flightBelow es la flota elegida en EN VUELO: misión, ruta, naves, carga y llegada.
+func (s *fleetScreen) flightBelow(m *Model, w, budget int) []string {
+	th := m.th()
+	fs := s.flights(m)
+	if len(fs) == 0 {
+		return nil
+	}
+	f := fs[clampi(s.fl.cur, 0, len(fs)-1)]
+	title, end, key := missionNames[f.Mission], f.Arrive, "Llegada"
+	if f.Owner != PlayerID {
+		title = attackLabel(m, f)
+	}
+	if f.Back {
+		end, key = f.Return, "Vuelta"
+	}
+	_, left, _ := legProgress(m, f)
+	from, to := "?", f.To.String()
+	if o := m.U.Planet(f.Origin); o != nil {
+		from = o.Name
+	}
+	if t := m.U.PlanetAt(f.To); t != nil {
+		to += " " + t.Name
+	}
+	blocks := [][]string{
+		wrapText(fg(th.Accent).Bold(true), title, w),
+		kv(th, "Ruta", from+" → "+to, w),
+		kv(th, "Naves", shipsSummary(f.Ships), w),
+		kv(th, "Carga", resList(f.Cargo), w),
+	}
+	if f.Owner == PlayerID {
+		blocks = append(blocks, kv(th, "Plasma", "pagado al salir; no vuelve con la flota", w))
+	}
+	blocks = append(blocks, kv(th, key, loreDate(end)+" · faltan "+dur(left), w))
+	return fitBlocks(budget, blocks...)
 }
 
 func (s *fleetScreen) buyKey(m *Model, k string, d int, digit bool) {
@@ -409,6 +649,7 @@ func (s *fleetScreen) buyKey(m *Model, k string, d int, digit bool) {
 		s.build(m)
 	}
 	y.cur = clampi(y.cur, 0, len(buyItems(s.sec))-1)
+	y.top = scrollTop(y.cur, y.top, len(buyItems(s.sec)), s.buyVis(m))
 }
 
 // build encarga la tanda de la nave o defensa enfocada. Las defensas comparten la
@@ -1108,7 +1349,8 @@ func (s *fleetScreen) key(m *Model, k string) {
 // ya elegida, hace lo mismo que su tecla principal. Los clics en el visor no son acciones.
 func (s *fleetScreen) click(m *Model, c clickMsg) {
 	_, _, panel, _ := layout(m.w, m.h)
-	lw, _, _, _ := s.split(m, panel.inner().w)
+	in := panel.inner()
+	lw, _, _, _ := s.split(m, in.w)
 	if c.X >= lw {
 		return
 	}
@@ -1122,11 +1364,15 @@ func (s *fleetScreen) click(m *Model, c clickMsg) {
 	switch s.sec {
 	case secYard, secDefense:
 		f := s.buyForm()
-		if row := (y - 4) / 2; y >= 4 && row < len(buyItems(s.sec)) {
-			if row == f.cur {
+		items, vis := buyItems(s.sec), s.buyVis(m)
+		f.top = scrollTop(f.cur, f.top, len(items), vis) // el clic no espera a dibujar
+		k := (y - buyChrome) / buyRowH(s.panelOn(m, in.w, in.h))
+		if y >= buyChrome && k < vis && f.top+k < len(items) {
+			if row := f.top + k; row == f.cur {
 				s.build(m)
+			} else {
+				f.cur = row
 			}
-			f.cur = row
 		}
 	case secSend:
 		avail := s.avail(m)
