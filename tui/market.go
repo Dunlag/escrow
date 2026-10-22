@@ -9,6 +9,7 @@ import (
 
 	"github.com/Dunlag/escrow/engine"
 	"github.com/Dunlag/escrow/tui/art"
+	"github.com/Dunlag/escrow/tui/fx"
 )
 
 // kiruID es la franquicia de Kiru Logistics, la corporación del mercado.
@@ -163,7 +164,19 @@ func (f *marketForm) send(m *Model) {
 	f.amt = 0
 }
 
+// exampleAmounts son las cantidades redondas de "CUÁNTO RECIBO".
+var exampleAmounts = []float64{100, 1000, 10000, 100000, 1000000}
+
+// view dibuja el mercado: la operación y los precios a la izquierda; las existencias
+// de Kiru, bajo el visor.
 func (f *marketForm) view(m *Model, w, h int) string {
+	lw, vw := splitViewer(w)
+	body := strings.Join(fit(f.body(m, lw, h), lw, h), "\n")
+	return withViewerPanel(m, &f.scene, body, art.CorpLogo(kiruID), "run.corp(kiru)", f.panel(m, vw), w, h)
+}
+
+// body son las líneas de la columna de datos del mercado, w celdas de ancho.
+func (f *marketForm) body(m *Model, w, h int) []string {
 	th := m.th()
 	kiru := m.U.Player(kiruID)
 	value, fee, embargo := m.U.Market(m.U.Player(PlayerID))
@@ -234,23 +247,77 @@ func (f *marketForm) view(m *Model, w, h int) string {
 	if p != nil {
 		b = append(b, fg(th.Dim).Render("Tus existencias en "+p.Name+": "+resStockES(p.Res)))
 	}
+	kr := kiruStock(m)
+	b = append(b, fg(th.Dim).Render("Existencias de Kiru: "+resStockES(kr)))
+
+	// Cuánto recibe por cantidades redondas, con el par elegido y la comisión de ahora.
+	b = append(b, "", fg(th.Accent2).Bold(true).Render("CUÁNTO RECIBO · "+resAbbr[g]+" por "+resAbbr[t]))
+	for _, a := range exampleAmounts {
+		r := math.Floor(a * value[g] / value[t] * (1 - fee))
+		b = append(b, fg(th.Dim).Render(cell(num(a)+" "+resAbbr[g], 14)+"→ ")+fg(th.Fg).Render(num(r)+" "+resAbbr[t]))
+	}
+
+	// Lo que sobra de altura: las filiales de Kiru, de donde paga cada cambio. La guía
+	// de precios va al final, para no dejar huecos bajo los datos.
+	var depots []string
+	for _, k := range m.U.PlanetsOf(kiruID) {
+		depots = append(depots, fg(th.Dim).Render(fmt.Sprintf("%s  %s  %s", k.Name, k.Coords, resStockES(k.Res))))
+	}
+	guide := marketGuide(th, w)
+	b = fill(th, b, h-len(guide), "FILIALES DE KIRU · de dónde paga", depots)
+	return appendUpTo(b, h, guide)
+}
+
+// marketGuide explica cómo se fijan los precios, con las cifras de engine.Market.
+func marketGuide(th Theme, w int) []string {
+	paras := []string{
+		"Kiru valora cada recurso por lo que le falta: con poca existencia lo paga mejor, hasta un 25 % más; con mucha, peor, hasta un 20 % menos.",
+		"La comisión es el 5 % más un 1 % por cada 4 puntos de rencor. Con rencor de 80 o más, Kiru no comercia con su franquicia.",
+		"Los precios de la tabla ya llevan la comisión. Usted entrega desde su filial; Kiru paga desde la suya con más existencias del recurso que usted recibe.",
+		"Las existencias de Kiru bajan con cada cambio: si no le queda con qué pagar, el cambio se rechaza.",
+	}
+	out := []string{"", fg(th.Accent2).Bold(true).Render("CÓMO SE FIJAN LOS PRECIOS")}
+	for _, p := range paras {
+		for _, l := range wrapText(p, w) {
+			out = append(out, fg(th.Dim).Render(l))
+		}
+	}
+	return out
+}
+
+// panel va bajo el visor: las existencias de Kiru por recurso, con barras frente al
+// mayor de los tres, y la comisión que cobra ahora.
+func (f *marketForm) panel(m *Model, w int) []string {
+	th := m.th()
+	kr := kiruStock(m)
+	_, fee, _ := m.U.Market(m.U.Player(PlayerID))
+	top := max(kr[0], kr[1], kr[2])
+	bw := max(w-17-1-10, 4)
+	lines := []string{fg(th.Accent2).Bold(true).Render("EXISTENCIAS DE KIRU")}
+	for i := range kr {
+		p := 0.0
+		if top > 0 {
+			p = kr[i] / top
+		}
+		lines = append(lines, fg(th.Dim).Render(cell(resNames[i], 17))+fg(th.Accent2).Render(fx.Bar(p, bw))+" "+
+			fg(th.Fg).Render(cellR(num(kr[i]), 10)))
+	}
+	lines = append(lines, "")
+	for _, l := range wrapText("Comisión "+pctES(fee)+" · 5 % base y 1 % por cada 4 de rencor", w) {
+		lines = append(lines, fg(th.Dim).Render(l))
+	}
+	return lines
+}
+
+// kiruStock suma las existencias de todas las filiales de Kiru.
+func kiruStock(m *Model) engine.Resources {
 	var kr engine.Resources
 	for _, k := range m.U.PlanetsOf(kiruID) {
 		for i := range kr {
 			kr[i] += k.Res[i]
 		}
 	}
-	b = append(b, fg(th.Dim).Render("Existencias de Kiru: "+resStockES(kr)))
-
-	// Lo que sobra de altura: las filiales de Kiru, de donde paga cada cambio.
-	var depots []string
-	for _, k := range m.U.PlanetsOf(kiruID) {
-		depots = append(depots, fg(th.Dim).Render(fmt.Sprintf("%s  %s  %s", k.Name, k.Coords, resStockES(k.Res))))
-	}
-	b = fill(th, b, h, "FILIALES DE KIRU · de dónde paga", depots)
-
-	body := strings.Join(fit(b, w, h), "\n")
-	return withViewer(m, &f.scene, body, art.CorpLogo(kiruID), "run.corp(kiru)", w, h)
+	return kr
 }
 
 // kiruRelation dice cómo le cae la franquicia a Kiru, con su rencor.
