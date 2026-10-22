@@ -546,15 +546,6 @@ func corpGuide(th Theme, w int, id string) []string {
 	return out
 }
 
-// wrapText parte s en líneas de como mucho w celdas, cortando entre palabras.
-func wrapText(s string, w int) []string {
-	var out []string
-	for _, l := range strings.Split(lipgloss.NewStyle().Width(w).Render(s), "\n") {
-		out = append(out, strings.TrimRight(l, " "))
-	}
-	return out
-}
-
 // appendUpTo añade lines a b hasta llegar a n líneas.
 func appendUpTo(b []string, n int, lines []string) []string {
 	return append(b, lines[:min(len(lines), max(n-len(b), 0))]...)
