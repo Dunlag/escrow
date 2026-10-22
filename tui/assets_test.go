@@ -54,7 +54,7 @@ func TestResearchNeedsLab(t *testing.T) {
 	if m.U.Player(PlayerID).Lab != nil {
 		t.Fatal("investigó sin laboratorio")
 	}
-	if out := m.screens[2].view(m, 80, 22); !strings.Contains(out, "requiere") {
+	if out := m.screens[2].view(m, 80, 22); !strings.Contains(out, "faltan 1") || !strings.Contains(out, "Requiere: Laboratorio") {
 		t.Fatalf("sin aviso de requisitos:\n%s", out)
 	}
 }
