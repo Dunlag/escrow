@@ -1,26 +1,275 @@
 package tui
 
 import (
+	"fmt"
+	"math"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/Dunlag/escrow/engine"
+	"github.com/Dunlag/escrow/tui/art"
+)
+
+// kiruID es la franquicia de Kiru Logistics, la corporación del mercado.
+const kiruID = "kiru"
+
+// Campos del formulario, en orden de Tab.
+const (
+	fAmount = iota // cuánto se entrega
+	fGive          // recurso que se entrega
+	fGet           // recurso que se recibe
+)
+
+// Filas del formulario (relativas a la zona útil): los clics las usan.
+const (
+	rowFields = 10 // DOY: cantidad y recurso que se entrega
+	rowRecv   = 11 // RECIBO: lo que se recibe y recurso
+	rowButton = 12 // [ CAMBIAR ]
 )
 
 // marketForm es el mercado de Kiru Logistics: "doy X de A → recibo Y de B" con
 // los precios de engine.Market. Envía engine.CmdTrade. Esc lo cierra.
+// Mientras está abierto quiere todas las teclas (capturing).
 type marketForm struct {
-	open bool
+	open  bool
+	focus int     // campo activo (fAmount, fGive, fGet)
+	amt   float64 // cantidad que se entrega
+	give  int     // recurso que se entrega (ver pair)
+	get   int     // recurso que se recibe
+	set   bool    // give y get ya se han elegido; si no, Ferrita por Silicio
+	scene viewer  // el logo 3D de Kiru
+}
+
+// pair devuelve los recursos elegidos (Ferrita por Silicio por defecto).
+func (f *marketForm) pair() (int, int) {
+	if !f.set {
+		return engine.Ferrite, engine.Silicon
+	}
+	return f.give, f.get
+}
+
+func (f *marketForm) setPair(g, t int) { f.give, f.get, f.set = g, t, true }
+
+// step pasa al recurso siguiente (dir = ±1) sin repetir el otro lado.
+func step(r, dir, other int) int {
+	r = (r + dir + 3) % 3
+	if r == other {
+		r = (r + dir + 3) % 3
+	}
+	return r
 }
 
 func (f *marketForm) update(m *Model, msg tea.Msg) tea.Cmd {
-	// TODO(M5 W2)
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
-		f.open = false
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		f.key(m, msg.String())
+	case clickMsg:
+		f.click(m, msg)
 	}
 	return nil
 }
 
+// key atiende una tecla. Con embargo se puede escribir igual (se ve en Dim): Enter
+// lo rechaza el motor con ErrEmbargo, y así LEDGER-7 lo cuenta.
+func (f *marketForm) key(m *Model, k string) {
+	switch k {
+	case "esc":
+		f.open = false
+		return
+	case "enter":
+		f.send(m)
+		return
+	case "tab", "down":
+		f.focus = (f.focus + 1) % 3
+		return
+	case "shift+tab", "up":
+		f.focus = (f.focus + 2) % 3
+		return
+	}
+	g, t := f.pair()
+	switch {
+	case k == "left" || k == "right":
+		dir := map[string]int{"left": -1, "right": 1}[k]
+		switch f.focus {
+		case fGive:
+			f.setPair(step(g, dir, t), t)
+		case fGet:
+			f.setPair(g, step(t, dir, g))
+		}
+	case k == "backspace":
+		f.amt = math.Floor(f.amt / 10)
+	case k == "m":
+		f.amt = math.Floor(m.Planet().Res[g])
+		f.focus = fAmount
+	case len(k) == 1 && k[0] >= '0' && k[0] <= '9':
+		if n := f.amt*10 + float64(k[0]-'0'); n <= 1e12 {
+			f.amt = n
+		}
+		f.focus = fAmount
+	}
+}
+
+// click: un clic en un campo lo enfoca (y en un recurso ya enfocado lo cambia);
+// en [ CAMBIAR ] intercambia los lados. Los clics en el visor no son acciones.
+func (f *marketForm) click(m *Model, c clickMsg) {
+	_, _, panel, _ := layout(m.w, m.h)
+	lw, _ := splitViewer(panel.inner().w)
+	if c.X >= lw {
+		return
+	}
+	g, t := f.pair()
+	switch c.Y {
+	case rowFields:
+		if c.X < 24 {
+			f.focus = fAmount
+			return
+		}
+		if f.focus == fGive {
+			f.setPair(step(g, 1, t), t)
+		}
+		f.focus = fGive
+	case rowRecv:
+		if f.focus == fGet {
+			f.setPair(g, step(t, 1, g))
+		}
+		f.focus = fGet
+	case rowButton:
+		if c.X < 14 {
+			f.setPair(t, g)
+		}
+	}
+}
+
+// send ejecuta el cambio. El resultado lo dice LEDGER-7; un fallo, sayErr (applyCmd).
+func (f *marketForm) send(m *Model) {
+	g, t := f.pair()
+	value, fee, _ := m.U.Market(m.U.Player(PlayerID))
+	got := math.Floor(f.amt * value[g] / value[t] * (1 - fee))
+	err := m.applyCmd(engine.Command{Kind: engine.CmdTrade, Give: g, Get: t, Amount: f.amt})
+	if err != nil {
+		return
+	}
+	m.say(fmt.Sprintf("LEDGER-7: Kiru Logistics confirma el cambio: %s %s por %s %s. "+
+		"La comisión ya iba incluida; Kiru siempre está encantada de servirle.",
+		num(f.amt), resNames[g], num(got), resNames[t]))
+	f.amt = 0
+}
+
 func (f *marketForm) view(m *Model, w, h int) string {
-	// TODO(M5 W2)
-	return strings.Join(fit([]string{"MERCADO"}, w, h), "\n")
+	th := m.th()
+	kiru := m.U.Player(kiruID)
+	value, fee, embargo := m.U.Market(m.U.Player(PlayerID))
+	g, t := f.pair()
+	got := math.Floor(f.amt * value[g] / value[t] * (1 - fee))
+	p := m.Planet()
+
+	// Filas fijas (ver rowFields…): con 16 líneas caben en 80×24.
+	var b []string
+	b = append(b, fg(th.Accent).Bold(true).Render("MERCADO · Kiru Logistics"))
+	b = append(b, fg(th.Dim).Render("Comisión "+pct(fee)+" · relación ")+relation(m, kiru))
+	banner := ""
+	if embargo {
+		banner = fg(th.Bad).Bold(true).Reverse(true).Render(" EMBARGO · KIRU NO COMERCIA CON SU FRANQUICIA ")
+	}
+	b = append(b, banner)
+
+	b = append(b, fg(th.Accent2).Bold(true).Render("PRECIOS · por 1000 entregados, con comisión"))
+	head := "  " + cell(fg(th.Dim).Render("entregas ↓"), 12)
+	for j := range resAbbr {
+		head += cell(fg(th.Dim).Render(resAbbr[j]), 12)
+	}
+	b = append(b, head)
+	for i := range resAbbr {
+		row := "  " + cell(fg(th.Fg).Render(resAbbr[i]), 12)
+		for j := range resAbbr {
+			s := "—"
+			if i != j {
+				s = num(math.Floor(1000 * value[i] / value[j] * (1 - fee)))
+			}
+			st := fg(th.Fg)
+			if i == g && j == t {
+				st = fg(th.Accent).Bold(true)
+			}
+			row += cell(st.Render(s), 12)
+		}
+		b = append(b, row)
+	}
+
+	b = append(b, "", fg(th.Accent2).Bold(true).Render("OPERACIÓN")+
+		fg(th.Dim).Render(fmt.Sprintf("  valor por 1000: FE %s · SQ %s · PL %s",
+			num(value[0]*1000), num(value[1]*1000), num(value[2]*1000))))
+
+	// Campos: el enfocado va en Accent; con embargo, todo en Dim.
+	field := func(id int, text string) string {
+		st := fg(th.Fg)
+		switch {
+		case embargo:
+			st = fg(th.Dim)
+		case f.focus == id:
+			st = fg(th.Accent).Bold(true)
+		}
+		return st.Render(text)
+	}
+	b = append(b, "  DOY     "+
+		field(fAmount, "["+cell(num(f.amt), 12)+"]")+
+		fg(th.Dim).Render(" de  ")+
+		field(fGive, "‹ "+cell(resNames[g], 16)+" ›"))
+	b = append(b, "  RECIBO  "+
+		fg(th.Good).Render("≈ "+cell(num(got), 12))+"  "+
+		fg(th.Dim).Render(" de  ")+
+		field(fGet, "‹ "+cell(resNames[t], 16)+" ›"))
+	b = append(b, "  "+fg(th.Accent2).Render("[ CAMBIAR ]")+
+		fg(th.Dim).Render("  ↵ ejecutar · tab campo · ←→ recurso · m máx · esc"))
+	b = append(b, "")
+
+	if p != nil {
+		b = append(b, fg(th.Dim).Render("Tus existencias en "+p.Name+": "+stock(p.Res)))
+	}
+	var kr engine.Resources
+	for _, k := range m.U.PlanetsOf(kiruID) {
+		for i := range kr {
+			kr[i] += k.Res[i]
+		}
+	}
+	b = append(b, fg(th.Dim).Render("Existencias de Kiru: "+stock(kr)))
+
+	// Lo que sobra de altura: las filiales de Kiru, de donde paga cada cambio.
+	var depots []string
+	for _, k := range m.U.PlanetsOf(kiruID) {
+		depots = append(depots, fg(th.Dim).Render(fmt.Sprintf("%s  %s  %s", k.Name, k.Coords, stock(k.Res))))
+	}
+	b = fill(th, b, h, "FILIALES DE KIRU · de dónde paga", depots)
+
+	body := strings.Join(fit(b, w, h), "\n")
+	return withViewer(m, &f.scene, body, art.CorpLogo(kiruID), "run.corp(kiru)", w, h)
+}
+
+// relation dice cómo le cae la franquicia a Kiru, con su rencor.
+func relation(m *Model, kiru *engine.Player) string {
+	th := m.th()
+	if kiru == nil {
+		return fg(th.Dim).Render("—")
+	}
+	h := engine.Hostility(kiru, PlayerID)
+	label, st := "cordial", fg(th.Good)
+	switch {
+	case h >= 80:
+		label, st = "hostil", fg(th.Bad).Bold(true)
+	case h >= 50:
+		label, st = "tensa", fg(th.Bad)
+	case h >= 25:
+		label, st = "fría", fg(th.Warn)
+	}
+	return st.Render(fmt.Sprintf("%s (rencor %s / 100)", label, num(h)))
+}
+
+// stock formatea las existencias de un recurso por cada tipo.
+func stock(r engine.Resources) string {
+	return fmt.Sprintf("FE %s · SQ %s · PL %s", num(r[0]), num(r[1]), num(r[2]))
+}
+
+// pct formatea una fracción como porcentaje al estilo español: 5,0 %.
+func pct(f float64) string {
+	return strings.Replace(fmt.Sprintf("%.1f %%", f*100), ".", ",", 1)
 }
