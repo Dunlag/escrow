@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -30,6 +31,9 @@ var corpsIDs = []string{PlayerID, "htm", "obs", "kiru"}
 
 // corpsRankH son las líneas del ranking: título, cabecera, una por franquicia y un hueco.
 const corpsRankH = 7
+
+// colonyWindow es el plazo de las colonias "recientes" del panel.
+const colonyWindow = 7 * 24 * time.Hour
 
 // Columnas del ranking (sin contar el cursor ni la posición).
 const (
@@ -57,6 +61,10 @@ var corpProfile = map[string][]string{
 		"Vende a quien paga. Si le atacas, deja de venderte.",
 	},
 }
+
+// puntosGuia explica de dónde sale el ranking; la guía de cada ficha lo lleva.
+const puntosGuia = "Los puntos suman edificios, investigación, naves en tierra y en vuelo, y defensas, " +
+	"valorados a su coste original. Lo que se pierde en combate deja de contar."
 
 func (s *corpsScreen) title() string { return "CORPORACIONES" }
 
@@ -157,7 +165,7 @@ func scrGalaxyIndex(m *Model) int {
 }
 
 // click: una fila del ranking elige esa franquicia; la línea de abajo, una acción.
-// El visor (a la derecha de lw) no hace nada.
+// El visor y su panel (a la derecha de lw) no hacen nada.
 func (s *corpsScreen) click(m *Model, c clickMsg) {
 	_, _, panel, _ := layout(m.w, m.h)
 	in := panel.inner()
@@ -200,13 +208,13 @@ func (s *corpsScreen) view(m *Model, w, h int) string {
 	if w <= 0 || h <= 0 {
 		return ""
 	}
-	lw, _ := splitViewer(w)
+	lw, vw := splitViewer(w)
 	rows := corpsRank(m)
 	sel := s.selected(rows)
-	lines := append(s.rankLines(m, rows, sel.id), s.ficha(m, sel, lw, h-corpsRankH)...)
+	lines := append(s.rankLines(m, rows, sel.id), s.ficha(m, rows, sel, lw, h-corpsRankH)...)
 	body := strings.Join(fit(lines, lw, h), "\n")
 	sc, label := corpScene(m, sel.id)
-	return withViewer(m, &s.art, body, sc, label, w, h)
+	return withViewerPanel(m, &s.art, body, sc, label, s.panel(m, rows, sel, vw), w, h)
 }
 
 // corpScene es el visor de la ficha: el logo de la corporación o la filial del jugador.
@@ -222,6 +230,62 @@ func corpScene(m *Model, id string) (art.Scene, string) {
 		return art.Planet(st), "run.filial(" + p.ID + ")"
 	}
 	return art.CorpLogo(id), "run.corp(" + id + ")"
+}
+
+// panel va bajo el visor: los puntos de la franquicia por categoría, con barras
+// frente al líder de cada una, y sus filiales y colonias recientes.
+func (s *corpsScreen) panel(m *Model, rows []rankRow, sel rankRow, w int) []string {
+	th := m.th()
+	dim := fg(th.Dim)
+	cats := []struct {
+		name string
+		v    func(engine.Points) float64
+	}{
+		{"Economía", func(p engine.Points) float64 { return p.Economy }},
+		{"Investigación", func(p engine.Points) float64 { return p.Research }},
+		{"Flota", func(p engine.Points) float64 { return p.Fleet }},
+		{"Defensa", func(p engine.Points) float64 { return p.Defense }},
+	}
+	bw := max(w-14-1-10, 4)
+	lines := []string{fg(th.Accent2).Bold(true).Render("PUNTOS · " + num(sel.pts.Total) + " · vs líder")}
+	for _, c := range cats {
+		lead := 0.0
+		for _, r := range rows {
+			lead = max(lead, c.v(r.pts))
+		}
+		p := 0.0
+		if lead > 0 {
+			p = c.v(sel.pts) / lead
+		}
+		lines = append(lines, dim.Render(cell(c.name, 14))+fg(th.Accent2).Render(fx.Bar(p, bw))+" "+
+			fg(th.Fg).Render(cellR(num(c.v(sel.pts)), 10)))
+	}
+	note := fmt.Sprintf("Filiales: %s · colonias en 7 días: %s",
+		num(float64(len(m.U.PlanetsOf(sel.id)))), num(float64(recentColonies(m, sel.id))))
+	lines = append(lines, "")
+	for _, l := range wrapText(note, w) {
+		lines = append(lines, dim.Render(l))
+	}
+	return lines
+}
+
+// recentColonies cuenta las filiales que id ha fundado en colonyWindow. El jugador
+// solo ve las suyas (EvColonized) y las noticias de colonización de las demás
+// (EvNewsColony): solo cuenta lo que sabe.
+func recentColonies(m *Model, id string) int {
+	since := m.U.Now.Add(-colonyWindow)
+	name := m.U.Player(id).Name
+	n := 0
+	for _, ev := range m.U.Player(PlayerID).Events {
+		if ev.At.Before(since) {
+			continue
+		}
+		if id == PlayerID && ev.Kind == engine.EvColonized ||
+			id != PlayerID && ev.Kind == engine.EvNewsColony && ev.Detail == name {
+			n++
+		}
+	}
+	return n
 }
 
 // rankLines dibuja el ranking: título, cabecera, una fila por franquicia y un hueco.
@@ -319,7 +383,9 @@ func relation(h float64) string {
 }
 
 // ficha dibuja la ficha de la franquicia en n líneas. La última es la de acciones.
-func (s *corpsScreen) ficha(m *Model, row rankRow, w, n int) []string {
+// Tras los datos (filiales conocidas, choques), lo que sobra lo llenan los puntos de
+// los últimos días y la guía de lectura: así no quedan huecos en la columna.
+func (s *corpsScreen) ficha(m *Model, rows []rankRow, row rankRow, w, n int) []string {
 	if n <= 0 {
 		return nil
 	}
@@ -342,7 +408,7 @@ func (s *corpsScreen) ficha(m *Model, row rankRow, w, n int) []string {
 			b = append(b, fg(th.Fg).Italic(true).Render(l))
 		}
 	}
-	b = append(append(b, ""), pointsLines(m, row.pts)...)
+	b = append(b, "")
 
 	var known []engine.Report
 	nFiliales := len(m.U.PlanetsOf(id))
@@ -406,21 +472,92 @@ func (s *corpsScreen) ficha(m *Model, row rankRow, w, n int) []string {
 	if len(b) > n-1 {
 		b = b[:n-1]
 	}
+	b = appendUpTo(b, n-1, pointsHistory(m, rows, th))
+	b = appendUpTo(b, n-1, corpGuide(th, w, id))
 	for len(b) < n-1 {
 		b = append(b, "")
 	}
 	return append(b, reportActions(m, corpKeys(id)))
 }
 
-// pointsLines: los puntos por categoría en dos líneas, para que quepan a 80 columnas.
-func pointsLines(m *Model, pt engine.Points) []string {
-	th := m.th()
-	item := func(label string, v float64) string {
-		return fg(th.Dim).Render(cell(label, 14)) + fg(th.Fg).Render(cellR(num(v), 10))
+// pointsHistory son los puntos de los últimos días de cada franquicia, con barras
+// en una misma escala para todas.
+func pointsHistory(m *Model, rows []rankRow, th Theme) []string {
+	top := 0.0
+	for _, r := range rows {
+		for _, v := range m.U.Player(r.id).Score {
+			top = max(top, v)
+		}
 	}
-	sep := fg(th.Dim).Render("   ")
-	return []string{item("Economía", pt.Economy) + sep + item("Investigación", pt.Research),
-		item("Flota", pt.Fleet) + sep + item("Defensa", pt.Defense)}
+	out := []string{"", fg(th.Accent2).Bold(true).Render("PUNTOS · ÚLTIMOS DÍAS")}
+	for _, r := range rows {
+		sc := m.U.Player(r.id).Score
+		last := "—"
+		if len(sc) > 0 {
+			last = num(sc[len(sc)-1])
+		}
+		name := corpShort(m, r.id)
+		if r.id == PlayerID {
+			name = "TÚ"
+		}
+		out = append(out, cell(name, 6)+" "+fg(th.Accent2).Render(sparkline(sc, top))+" "+fg(th.Fg).Render(last))
+	}
+	return out
+}
+
+// sparkLevels son los niveles de una barra de una celda, de menos a más.
+var sparkLevels = []rune("▁▂▃▄▅▆▇█")
+
+// sparkline dibuja los valores de sc con una barra por día, escalados a top.
+func sparkline(sc []float64, top float64) string {
+	var b strings.Builder
+	for _, v := range sc {
+		i := 0
+		if top > 0 {
+			i = int(v/top*float64(len(sparkLevels)-1) + 0.5)
+		}
+		b.WriteRune(sparkLevels[min(max(i, 0), len(sparkLevels)-1)])
+	}
+	return b.String()
+}
+
+// corpGuide es la guía de lectura de la ficha, en el tono de LEDGER-7: dice de dónde
+// sale cada cifra. Va al final, donde no estorba a los datos.
+func corpGuide(th Theme, w int, id string) []string {
+	paras := []string{puntosGuia}
+	if id == PlayerID {
+		paras = append(paras,
+			"Red: sin Nodo de la Red suficiente, las minas y el extractor producen en proporción. El Plasma sale solo del extractor.",
+			"Obras: la Fábrica acelera los edificios, el Astillero las naves y el Laboratorio la investigación.",
+			"Las filiales ajenas solo aparecen aquí si las espía: un Satélite espía a una posición suya añade el informe.",
+			"Los choques son los combates en los que aparece su franquicia, con el resultado desde su bando.")
+	} else {
+		paras = append(paras,
+			"Las filiales conocidas son las que aparecen en sus informes de espionaje: un Satélite espía a una posición suya las añade.",
+			"La relación sube cuando la ataca, la espía o funda una filial en un sistema suyo.",
+			"Los choques son los combates en los que aparece su nombre, con el resultado desde su bando.")
+	}
+	out := []string{"", fg(th.Accent2).Bold(true).Render("CÓMO SE LEE")}
+	for _, p := range paras {
+		for _, l := range wrapText(p, w) {
+			out = append(out, fg(th.Dim).Render(l))
+		}
+	}
+	return out
+}
+
+// wrapText parte s en líneas de como mucho w celdas, cortando entre palabras.
+func wrapText(s string, w int) []string {
+	var out []string
+	for _, l := range strings.Split(lipgloss.NewStyle().Width(w).Render(s), "\n") {
+		out = append(out, strings.TrimRight(l, " "))
+	}
+	return out
+}
+
+// appendUpTo añade lines a b hasta llegar a n líneas.
+func appendUpTo(b []string, n int, lines []string) []string {
+	return append(b, lines[:min(len(lines), max(n-len(b), 0))]...)
 }
 
 // knownFiliales son las filiales de owner que aparecen en tus informes de espionaje,
