@@ -117,5 +117,53 @@
   "Perdimos los satélites sobre {coords}. Envíe más o mejore Contrainteligencia.",
   "{coords} detectó nuestra due diligence. Los satélites no volverán.",
   "Contraespionaje en {coords}. Gasto en información: total; información: parcial."
+ ],
+ "attack_incoming": [
+  "Aviso urgente: {item} ha puesto rumbo a {coords}. Revise defensas o retire la flota. Ambas opciones cuestan dinero.",
+  "{item} inicia una adquisición hostil sobre {coords}. Recomiendo torretas o una retirada discreta. Discreta es la palabra clave.",
+  "Movimiento hostil en {coords}: {item} tiene la filial en su lista. Refuerce la defensa o retire la flota; no hay tercera opción en el balance.",
+  "Un rival ha puesto {coords} en su lista de adquisiciones. Revise defensas ya; la lista no se revisa por cortesía."
+ ],
+ "spied": [
+  "{item} ha hecho due diligence sobre {coords}. Una due diligence nunca termina bien para el auditado.",
+  "Lo que empieza como due diligence acaba como adquisición hostil. {item} ha tomado nota de {coords}.",
+  "Sondeo de {item} sobre {coords}. Están midiendo sus defensas. Haga lo mismo con las suyas antes de que le hagan una oferta.",
+  "Actividad de espionaje sobre {coords}. Los espías no vienen de visita: antes de una oferta siempre viene una lectura de balance."
+ ],
+ "news_colony": [
+  "{item} funda filial en {coords}. Cada roca es un balance pendiente, y esta acaba de entrar en el suyo.",
+  "{item} se instala en {coords}. Otra filial, otra partida de gasto que ellos llaman crecimiento.",
+  "Nueva filial de {item} en {coords}. La expansión sale en las noticias; la deuda, en el anexo.",
+  "{item} ha colonizado {coords}. El tribunal ha cobrado la tasa; el resto, de momento, lo tienen ellos."
+ ],
+ "news_battle_won": [
+  "{att} ha reestructurado a {def} sin pedir permiso. Las condiciones las dicta el ganador, como siempre.",
+  "Operación de {att} sobre {def} completada. El balance del vencedor mejora; el del vencido se archiva.",
+  "{att} gana la adquisición hostil a {def}. En el informe anual lo llamarán sinergia.",
+  "Victoria de {att} frente a {def}. La junta aplaude; el auditor, por protocolo, no."
+ ],
+ "news_battle_lost": [
+  "{def} repele a {att}. La flota atacante figura ahora como chatarra reciclable.",
+  "{att} fracasa contra {def}. Pérdida total, presentada como aprendizaje de mercado.",
+  "Adquisición de {att} sobre {def} fallida. {def} conserva sus activos y su mal humor.",
+  "{def} defiende su filial sin ayuda del tribunal. Noticia de la semana, y de la trimestral."
+ ],
+ "news_battle_draw": [
+  "{att} y {def} se igualan en combate. Ambos pierden naves; la contabilidad, por suerte, las reparte.",
+  "Empate entre {att} y {def}. Nadie gana, pero todos se reconocen acreedores.",
+  "Combate sin vencedor entre {att} y {def}. Las flotas quedan en reparación, con cargo a los demás.",
+  "{att} contra {def}: empate técnico. En ESCROW, el empate también es una forma de liquidación."
+ ],
+ "news_leader": [
+  "{item} pasa al primer puesto del ranking. El tribunal lo celebra con una nota al pie.",
+  "Nueva líder del ranking: {item}. Su puntuación es pública; sus métodos, no.",
+  "{item} ocupa el primer puesto. Reputación bursátil: alta. Ética: no se ha medido.",
+  "El ranking cambia de manos: {item} lidera. Lo anoto como dato, no como queja."
+ ],
+ "news_leader_you": [
+  "Lidera el ranking de franquicias. Lo celebraría, pero el balance aún no está auditado.",
+  "Primer puesto del ranking. Enhorabuena. La junta le pide que no lo comente en público.",
+  "Usted lidera el ranking. Un resultado excelente, dentro de lo razonable y sin entusiasmo visible.",
+  "Encabeza la clasificación de franquicias. Lo registro con una sonrisa que no figurará en el acta."
  ]
 }

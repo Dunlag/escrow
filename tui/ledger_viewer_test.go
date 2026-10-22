@@ -83,7 +83,7 @@ func TestLedgerTalk(t *testing.T) {
 			m.Cfg.Calm = tc.calm
 			m.led.lines = nil
 			if !tc.empty {
-				m.led.lines = []string{line}
+				m.led.lines = []tickerLine{{text: line}}
 			}
 			m.led.since = m.frame
 			m.frame += tc.ago

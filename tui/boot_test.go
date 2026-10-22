@@ -97,7 +97,7 @@ func TestBootTicksDoNotAdvanceUniverse(t *testing.T) {
 	}
 	m.Update(key("x"))
 	m.Update(key("enter")) // Continuar
-	if n := len(m.led.lines); n == 0 || !strings.Contains(m.led.lines[n-1], "2.0") {
+	if n := len(m.led.lines); n == 0 || !strings.Contains(m.led.lines[n-1].text, "2.0") {
 		t.Fatalf("sin aviso de bienvenida tras 2 h: %q", m.led.lines)
 	}
 }

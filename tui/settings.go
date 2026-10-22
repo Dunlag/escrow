@@ -112,7 +112,7 @@ func ledgerTalk(m *Model) float64 {
 	if m.Cfg.Calm || len(m.led.lines) == 0 {
 		return 0
 	}
-	n := utf8.RuneCountInString(m.led.lines[len(m.led.lines)-1])
+	n := utf8.RuneCountInString(m.led.lines[len(m.led.lines)-1].text)
 	typed := n * fx.FPS / 40 // fotogramas que tarda en escribirse
 	k := m.frame - m.led.since
 	if k < typed {

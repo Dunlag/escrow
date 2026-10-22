@@ -99,7 +99,7 @@ func TestReportColonizeOnlyEmptyPosition(t *testing.T) {
 	pl.Reports = []engine.Report{{At: t0, Coords: engine.Coords{G: 1, S: 2, P: 3}, Target: "Rival"}}
 	m.cur = scrReports
 	m.Update(key("c"))
-	if m.cur != scrReports || !strings.Contains(m.led.lines[len(m.led.lines)-1], "dueño") {
+	if m.cur != scrReports || !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "dueño") {
 		t.Fatalf("c sobre una posición ocupada: pantalla %d, %q", m.cur, m.led.lines)
 	}
 	pl.Reports[0].Target = ""

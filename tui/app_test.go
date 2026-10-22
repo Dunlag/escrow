@@ -98,7 +98,7 @@ func TestBuildDoneIsAnnounced(t *testing.T) {
 	*clock = m.Planet().Build.End.Add(time.Second)
 	m.Update(tickMsg(*clock))
 	// Puede haber más avisos (sin Nodo de la Red, la mina nueva deja la Red en déficit).
-	if len(m.led.lines) <= n || !strings.Contains(m.led.lines[n], "Mina de Ferrita") {
+	if len(m.led.lines) <= n || !strings.Contains(m.led.lines[n].text, "Mina de Ferrita") {
 		t.Fatalf("anuncio de obra: %q", m.led.lines)
 	}
 }
@@ -113,7 +113,7 @@ func TestQuitDoesNotLoseFailedSave(t *testing.T) {
 	if _, cmd := m.Update(key("q")); cmd != nil {
 		t.Fatal("salió aunque el guardado falló")
 	}
-	if !strings.Contains(m.led.lines[len(m.led.lines)-1], "otra vez") {
+	if !strings.Contains(m.led.lines[len(m.led.lines)-1].text, "otra vez") {
 		t.Fatalf("sin aviso: %q", m.led.lines)
 	}
 	if _, cmd := m.Update(key("q")); cmd == nil {
@@ -192,7 +192,7 @@ func TestEngineEventsReachLedger(t *testing.T) {
 	}
 	*clock = m.U.Fleets[0].Arrive.Add(time.Second)
 	m.Update(tickMsg(*clock))
-	if last := m.led.lines[len(m.led.lines)-1]; !strings.Contains(last, target.String()) {
+	if last := m.led.lines[len(m.led.lines)-1].text; !strings.Contains(last, target.String()) {
 		t.Fatalf("LEDGER-7 no comentó el informe: %q", m.led.lines)
 	}
 }
