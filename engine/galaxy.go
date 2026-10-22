@@ -158,6 +158,9 @@ func (u *Universe) generate() {
 			}
 		}
 	}
+	for _, n := range npcs[1:] { // licencia para lo que ya tienen y dos filiales más
+		u.Player(n.ID).Charter = count[n.ID] + 1
+	}
 }
 
 // seedCorp equipa una filial corporativa: economía media y algo de flota.

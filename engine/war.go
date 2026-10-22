@@ -81,6 +81,10 @@ func (u *Universe) combatReports(f *Fleet, p *Planet, r BattleResult) {
 		Owner: def.Name, Fields: fields, Temp: temp, Res: p.Res, Debris: u.Debris[f.To]}
 	addReport(att, rep)
 	addReport(def, rep)
+	u.provoke(def.ID, att.ID, 30)
+	if IsCorp(att.ID) && IsCorp(def.ID) {
+		u.news(f.Arrive, EvNewsBattle, f.To, att.Name+"|"+def.Name+"|"+r.Winner)
+	}
 
 	won := r.Winner == WinAttacker
 	if won {
