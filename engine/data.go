@@ -129,7 +129,7 @@ func Cost(id string, level int) Resources {
 	return Resources{d.Cost[0] * k, d.Cost[1] * k, d.Cost[2] * k}
 }
 
-// levelCurve es la curva de producción y consumo de OGame: L·1.1^L. Va en tabla:
+// levelCurve es la curva de producción y consumo: L·1.1^L. Va en tabla:
 // se evalúa para cada edificio de cada planeta (cientos) en cada evento.
 func levelCurve(l int) float64 {
 	if l < len(curve) {
@@ -182,10 +182,10 @@ func (u *Universe) Rates(p *Planet) Resources {
 	return r
 }
 
-// plasmaTempFactor: el Plasma se cosecha mejor en planetas fríos (fórmula de OGame).
+// plasmaTempFactor: el Plasma se cosecha mejor en planetas fríos.
 func plasmaTempFactor(temp int) float64 { return max(1.44-0.004*float64(temp), 0.1) }
 
-// Capacity es el máximo almacenable de cada recurso (fórmula de OGame).
+// Capacity es el máximo almacenable de cada recurso.
 func Capacity(p *Planet) Resources {
 	var levels [3]int
 	for _, d := range Data.Buildings {

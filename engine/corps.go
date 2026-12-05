@@ -174,7 +174,7 @@ func Score(u *Universe, id string) Points {
 	return pt
 }
 
-// marketValue es lo que vale cada recurso en Ferrita (3:2:1, como el mercader de OGame).
+// marketValue es lo que vale cada recurso en Ferrita (3:2:1).
 var marketValue = Resources{1, 1.5, 3}
 
 const marketCorp = "kiru"

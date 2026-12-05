@@ -32,7 +32,7 @@ type GalaxyDef struct {
 	Galaxies  int     `json:"galaxies"`
 	Systems   int     `json:"systems"`
 	Positions int     `json:"positions"`
-	Fields    []int   `json:"fields"`    // campos base por posición (como en OGame)
+	Fields    []int   `json:"fields"`    // campos base por posición
 	Occupancy float64 `json:"occupancy"` // fracción de posiciones ocupadas al empezar
 	Debris    float64 `json:"debris"`    // fracción de sistemas con pecios de la ACU
 }
@@ -81,7 +81,7 @@ func (u *Universe) PlanetAt(c Coords) *Planet {
 	return nil
 }
 
-// Distance entre dos posiciones, con las fórmulas de OGame.
+// Distance entre dos posiciones.
 func Distance(a, b Coords) float64 {
 	switch {
 	case a.G != b.G:

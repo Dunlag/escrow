@@ -16,20 +16,20 @@ El jugador dirige una de esas franquicias. Empieza con una sola concesión miner
 - Cyberpunk moderno: neón sobre negro, interfaces corporativas brillantes y podredumbre debajo.
 - Lo melancólico está en las ruinas de la ACU. Hubo un tiempo en que alguien planificaba a mil años vista.
 
-## Glosario (equivalencias con OGame)
-| ESCROW | Equivale a | Nota |
+## Glosario
+| ESCROW | Qué es | Nota |
 |---|---|---|
-| Ferrita | Metal | Lo básico; huele a óxido |
-| Silicio cuántico (SQ) | Cristal | Para computación y escudos |
-| Plasma | Deuterio | Combustible; se cosecha en gigantes gaseosos |
+| Ferrita | Recurso básico de construcción | Lo básico; huele a óxido |
+| Silicio cuántico (SQ) | Recurso avanzado | Para computación y escudos |
+| Plasma | Combustible | Se cosecha en gigantes gaseosos |
 | La Red | Energía | Se comparte entre filiales |
-| Cotización | (nuevo) | Reputación bursátil; abre contratos y alianzas |
-| Filial | Colonia | |
-| Adquisición hostil | Ataque | |
-| Due diligence | Espionaje | |
-| Reestructuración | Reciclaje de escombros | |
-| Auditoría externa | Expedición | Se abren cámaras ESCROW selladas |
-| Junta directiva | Tutorial / consejeros | Te escriben correos pasivo-agresivos |
+| Cotización | Reputación bursátil | Abre contratos y alianzas |
+| Filial | Planeta de tu franquicia | |
+| Adquisición hostil | Atacar a otra franquicia | |
+| Due diligence | Espiar a un rival | |
+| Reestructuración | Recuperar material de los restos de un combate | |
+| Auditoría externa | Expedición a sistemas sin explorar | Se abren cámaras ESCROW selladas |
+| Junta directiva | Guía y consejos del juego | Te escriben correos pasivo-agresivos |
 
 ## Facciones rivales (imperios IA)
 - **Halvorsen-Tessaly Mining:** expansionistas. "Cada roca es un balance pendiente".

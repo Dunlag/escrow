@@ -151,7 +151,7 @@ func (a *army) endRound() {
 	a.units = alive
 }
 
-// Battle libra un combate de hasta 6 rondas, como en OGame. Es una función pura:
+// Battle libra un combate de hasta 6 rondas. Es una función pura:
 // mismo rng, mismo resultado. No toca el universo: el que la llama aplica las
 // pérdidas, los escombros y el saqueo.
 func Battle(att, def Side, rng *rand.Rand) BattleResult {

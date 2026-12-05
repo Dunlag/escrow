@@ -120,7 +120,7 @@ func FleetSpeed(pl *Player, ships map[string]int) float64 {
 	return v
 }
 
-// FlightTime es la duración del viaje de ida (fórmula de OGame), con pct = 10..100.
+// FlightTime es la duración del viaje de ida, con pct = 10..100.
 func (u *Universe) FlightTime(pl *Player, ships map[string]int, from, to Coords, pct int) time.Duration {
 	v := FleetSpeed(pl, ships)
 	if v == 0 || pct <= 0 {
